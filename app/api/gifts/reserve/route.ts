@@ -3,6 +3,12 @@ import { reserveGift } from "@lib/gifts";
 import { sendGiftReserveNotificationEmail } from "@lib/gifts/send-notification";
 import { reserveJessicaSamuelGift } from "@lib/jessica-samuel-wedding/gifts/inventory";
 import { reserveAlexandrinaKennethGift } from "@lib/alexandrina-kenneth-wedding/gifts/inventory";
+import {
+  NATANIEL_ATALIA_REGISTRY_KEY,
+  isNatanielAtaliaDraftLocked,
+  reserveNatanielAtaliaGift,
+} from "@lib/nataniel-atalia-wedding/gifts/inventory";
+import { sendNatanielAtaliaGiftNotificationEmail } from "@lib/nataniel-atalia-wedding/gifts/send-notification";
 import { resolveInvitationContext } from "@lib/context-resolver";
 import { validateGiftReservationPayload } from "@core/contracts/gifts.contract";
 import { publicMutationRateLimit } from "@lib/security/mutation-rate-limit";
@@ -31,6 +37,20 @@ export async function POST(request: Request) {
           success: false,
           code: "GIFT_REGISTRY_CLOSED",
           error: "A lista de presentes da Aylla ainda não está disponível.",
+        },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    if (
+      registryKey === NATANIEL_ATALIA_REGISTRY_KEY &&
+      isNatanielAtaliaDraftLocked()
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "GIFT_REGISTRY_CLOSED",
+          error:
+            "A lista de presentes de Atália & Nataniel encontra-se em modo de preparação (draft) e ainda não aceita reservas.",
         },
         { status: 403, headers: { "Cache-Control": "no-store" } }
       );
@@ -97,6 +117,90 @@ export async function POST(request: Request) {
         console.error(
           "[Alexandrina & Kenneth Gifts] Fail-closed: Reserve unavailable:",
           akReserveError
+        );
+        return NextResponse.json(
+          {
+            success: false,
+            code: "GIFT_REGISTRY_UNAVAILABLE",
+            error:
+              "A lista de presentes está temporariamente indisponível. Por favor, tente novamente dentro de instantes.",
+          },
+          {
+            status: 503,
+            headers: {
+              "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+            },
+          }
+        );
+      }
+    }
+
+    if (registryKey === NATANIEL_ATALIA_REGISTRY_KEY) {
+      const requestedEventId =
+        typeof (body as Record<string, unknown>)?.eventId === "string"
+          ? ((body as Record<string, unknown>).eventId as string)
+          : undefined;
+      try {
+        const result = await reserveNatanielAtaliaGift({
+          itemId,
+          guestName,
+          guestPhone,
+          quantity,
+          message,
+          slug: context.slug,
+          eventId: requestedEventId,
+        });
+
+        if (!result.success) {
+          const status =
+            result.code === "GIFT_REGISTRY_CLOSED" ||
+            result.code === "CROSS_EVENT_OPERATION" ||
+            result.code === "INVALID_SLUG"
+              ? 403
+              : result.code === "GIFT_NOT_FOUND"
+                ? 404
+                : result.code === "GIFT_INVALID_QUANTITY" ||
+                    result.code === "GIFT_INVALID_PAYLOAD" ||
+                    result.code === "INVALID_EVENT_UUID"
+                  ? 400
+                  : 409;
+          return NextResponse.json(
+            {
+              success: false,
+              code: result.code,
+              error: result.error,
+              items: result.items,
+              available: result.available,
+            },
+            { status }
+          );
+        }
+
+        if (!result.alreadyReserved) {
+          sendNatanielAtaliaGiftNotificationEmail({
+            reservedBy: guestName,
+            giftName: result.reservation.itemName,
+            quantity: result.reservation.quantity,
+            message,
+            slug: context.slug,
+          }).catch((err) => {
+            console.error("[Atália & Nataniel Gifts] Notification email error:", err);
+          });
+        }
+
+        return NextResponse.json(
+          {
+            success: true,
+            message: result.message,
+            alreadyReserved: result.alreadyReserved,
+            items: result.items,
+          },
+          { status: 200 }
+        );
+      } catch (naReserveError) {
+        console.error(
+          "[Atália & Nataniel Gifts] Fail-closed: Reserve unavailable:",
+          naReserveError
         );
         return NextResponse.json(
           {
