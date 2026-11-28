@@ -13,4 +13,5 @@ export type RegistryThemeKey =
   | "queen-kailane-luz-da-graca"
   | "neidy-jose-vinculo"
   | "alexandrina-kenneth-gold"
-  | "baby-aylla-couture";
+  | "baby-aylla-couture"
+  | "nataniel-atalia-midnight-rose";

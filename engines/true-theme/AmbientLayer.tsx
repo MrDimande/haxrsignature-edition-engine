@@ -46,8 +46,11 @@ export function AmbientLayer() {
     return null;
   }
 
-  /* Ambient próprio Alexandrina & Kenneth — sem AmbientBackground genérico */
-  if (theme.renderProfile === "alexandrina-kenneth-wedding") {
+  /* Ambient próprio — sem AmbientBackground genérico */
+  if (
+    theme.renderProfile === "alexandrina-kenneth-wedding" ||
+    theme.renderProfile === "nataniel-atalia-wedding"
+  ) {
     return null;
   }
 

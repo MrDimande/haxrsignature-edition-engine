@@ -13,7 +13,8 @@ export function ExperienceStructure({ children }: ExperienceStructureProps) {
   /* Full-bleed — fundos e fotos edge-to-edge; cada secção gere o seu max-width interno */
   if (
     theme.renderProfile === "neidy-jose-o-vinculo-perfeito" ||
-    theme.renderProfile === "alexandrina-kenneth-wedding"
+    theme.renderProfile === "alexandrina-kenneth-wedding" ||
+    theme.renderProfile === "nataniel-atalia-wedding"
   ) {
     return <main className="relative w-full flex flex-col">{children}</main>;
   }

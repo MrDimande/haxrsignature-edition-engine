@@ -18,6 +18,7 @@ import { QueenKailaneLuzDaGracaExperience } from "./profiles/queen-kailane-luz-d
 import { NeidyJoseExperience } from "./profiles/neidy-jose-o-vinculo-perfeito/NeidyJoseExperience";
 import { AlexandrinaKennethExperience } from "./profiles/alexandrina-kenneth-wedding/AlexandrinaKennethExperience";
 import { BabyAyllaExperience } from "./profiles/baby-aylla-couture/BabyAyllaExperience";
+import { NatanielAtaliaExperience } from "./profiles/nataniel-atalia-wedding/NatanielAtaliaExperience";
 
 function StandardEditorialExperience() {
   return (
@@ -58,6 +59,8 @@ export function ExperienceComposition() {
       return <AlexandrinaKennethExperience />;
     case "baby-aylla-couture":
       return <BabyAyllaExperience />;
+    case "nataniel-atalia-wedding":
+      return <NatanielAtaliaExperience />;
     case "standard":
       return <StandardEditorialExperience />;
     default: {
