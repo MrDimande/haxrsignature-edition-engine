@@ -129,6 +129,34 @@ describe("Atália & Nataniel — Ceremonial Audio Configuration & State Machine"
     );
     assert.equal(NATANIEL_ATALIA_AUDIO_BYTES, 7841409);
 
+    // 1.5 Verify official static asset on disk (when checked out with audio assets)
+    const staticAsset = path.join(
+      process.cwd(),
+      "public",
+      "audio",
+      "nataniel-atalia",
+      "technicolor-steamboat.mp3"
+    );
+    if (fs.existsSync(staticAsset)) {
+      const staticStat = fs.statSync(staticAsset);
+      assert.equal(staticStat.size, NATANIEL_ATALIA_AUDIO_BYTES);
+      const staticHash = crypto
+        .createHash("sha256")
+        .update(fs.readFileSync(staticAsset))
+        .digest("hex");
+      assert.equal(staticHash, NATANIEL_ATALIA_AUDIO_SHA256);
+
+      process.env.NEXT_PUBLIC_NATANIEL_ATALIA_AUDIO_SRC =
+        "/audio/nataniel-atalia/technicolor-steamboat.mp3";
+      const staticCfg = getNatanielAtaliaAudioConfig();
+      assert.equal(staticCfg.hasConfiguredOrigin, true);
+      assert.equal(
+        staticCfg.authorizedSrc,
+        "/audio/nataniel-atalia/technicolor-steamboat.mp3"
+      );
+      assert.equal(staticCfg.initialState, "loading");
+    }
+
     // 2. When workstation file is available, confirm exact SHA-256 and HTTP 200/206 streaming
     const clientFile =
       "C:/Users/Aldim/Downloads/Nickelback - Technicolor Steamboat (Official Audio) - Nickelback.mp3";
