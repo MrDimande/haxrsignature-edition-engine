@@ -87,11 +87,11 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     tempStores.length = 0;
   });
 
-  it("registers atalianatanielswedding exclusively in draft mode, rejects old slug, and does not pollute active routes", () => {
+  it("registers atalianatanielswedding exclusively in active launch state, rejects old slug, and preserves other routes", () => {
     const inv = getInvitation(NATANIEL_ATALIA_SLUG);
     assert.ok(inv, "Expected atalianatanielswedding invitation entry");
     assert.equal(inv.slug, "atalianatanielswedding");
-    assert.equal(inv.status, "draft");
+    assert.equal(inv.status, "active");
     assert.equal(inv.theme, "nataniel-atalia-midnight-rose");
     assert.equal(inv.metadata.date, "2026-12-05");
     assert.equal(inv.metadata.time, "11h00");
@@ -110,16 +110,18 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       "nataniel-atalia-midnight-rose"
     );
 
-    // Must remain inactive until approved
-    assert.equal(isValidInvitationSlug(NATANIEL_ATALIA_SLUG), false);
-    assert.equal(resolveActiveInvitationSlug(NATANIEL_ATALIA_SLUG), null);
+    assert.equal(isValidInvitationSlug(NATANIEL_ATALIA_SLUG), true);
+    assert.equal(
+      resolveActiveInvitationSlug(NATANIEL_ATALIA_SLUG),
+      "atalianatanielswedding"
+    );
     assert.equal(
       ACTIVE_INVITATION_ALLOWLIST.includes(NATANIEL_ATALIA_SLUG),
-      false
+      true
     );
     assert.equal(
       getActiveInvitations().some((i) => i.slug === NATANIEL_ATALIA_SLUG),
-      false
+      true
     );
     assert.equal(resolveSlug("atalianatanielswedding"), "atalianatanielswedding");
     assert.equal(
@@ -152,7 +154,7 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     assert.equal(NATANIEL_ATALIA_COLORS.text, "#29343D");
   });
 
-  it("isolates context resolver, storage keys, and RSVP fails closed in draft mode", () => {
+  it("isolates context resolver, storage keys, validates active multi-ceremony RSVP, and keeps unrelated drafts locked", () => {
     const ctx = resolveInvitationContext("atalianatanielswedding");
     assert.ok(ctx);
     assert.equal(ctx.slug, "atalianatanielswedding");
@@ -163,7 +165,8 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       "natanielAtaliaPhotosRecord"
     );
 
-    const rsvpGate = validateLocalRsvpPayload({
+    // Unselected moment still fails cleanly even in active state
+    const missingMomentGate = validateLocalRsvpPayload({
       slug: "atalianatanielswedding",
       name: "Convidado Teste",
       attending: true,
@@ -171,11 +174,30 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       phone: "+258 84 123 4567",
       honeypot: "",
     });
-    assert.equal(rsvpGate.ok, false);
-    if (!rsvpGate.ok) {
-      assert.equal(rsvpGate.status, 400);
-      assert.equal(rsvpGate.outcome, "validation_error");
-    }
+    assert.equal(missingMomentGate.ok, false);
+
+    // Valid active multi-ceremony payload passes
+    const validActiveRsvp = validateLocalRsvpPayload({
+      slug: "atalianatanielswedding",
+      name: "Convidado Teste",
+      attending: true,
+      guests: 2,
+      phone: "+258 84 123 4567",
+      ceremonyMoment: "ambos",
+      honeypot: "",
+    });
+    assert.equal(validActiveRsvp.ok, true);
+
+    // Other drafts stay fail-closed
+    const draftOther = validateLocalRsvpPayload({
+      slug: "lobolo-jessica-samuel",
+      name: "Convidado Teste",
+      attending: true,
+      guests: 1,
+      phone: "+258 84 123 4567",
+      honeypot: "",
+    });
+    assert.equal(draftOther.ok, false);
   });
 
   it("preserves exact couple data (bride first), parents order, monogram A & N, dates (2026), two moments, coordinates and calendars", () => {
@@ -314,8 +336,9 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     assert.equal(bim?.holderName, undefined);
   });
 
-  it("serves read-only gifts via GET /api/gifts and blocks mutations fail-closed on POST /api/gifts/reserve while draft", async () => {
-    assert.equal(isNatanielAtaliaDraftLocked(), true);
+  it("serves read-only gifts via GET /api/gifts and blocks mutations fail-closed on POST /api/gifts/reserve until NATANIEL_ATALIA_GIFT_RESERVATIONS_ENABLED=true", async () => {
+    assert.equal(isNatanielAtaliaDraftLocked(), false);
+    assert.equal(isNatanielAtaliaGiftReservationsOpen(), false);
 
     const getRes = await getGiftsRoute(
       new Request(
@@ -804,8 +827,8 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     }
   });
 
-  it("validates two-moment RSVP server-side within 280 chars, enforces max 2 guests, preserves markers, and stays draft-locked", () => {
-    // Public entrypoint MUST stay fail-closed while draft
+  it("validates two-moment RSVP server-side within 280 chars, enforces max 2 guests, preserves markers, and blocks draft slugs", () => {
+    // Public entrypoint accepts active multi-ceremony atalianatanielswedding payload
     const publicAttempt = validateLocalRsvpPayload({
       slug: "atalianatanielswedding",
       name: "Convidado Real",
@@ -814,7 +837,17 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       phone: "841234567",
       ceremonyMoment: "ambos",
     });
-    assert.equal(publicAttempt.ok, false);
+    assert.equal(publicAttempt.ok, true);
+
+    // Other drafts still fail closed
+    const draftBlocked = validateLocalRsvpPayload({
+      slug: "lobolo-jessica-samuel",
+      name: "Convidado Real",
+      attending: true,
+      guests: 1,
+      phone: "841234567",
+    });
+    assert.equal(draftBlocked.ok, false);
 
     // Resolved validator enforces <= 2 guests
     const overTwo = validateResolvedLocalRsvpPayload(
@@ -1003,12 +1036,21 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     }
   });
 
-  it("blocks GET /api/gifts for atalianatanielswedding when in hosted production/preview draft runtime", async () => {
+  it("keeps POST /api/gifts/reserve fail-closed (403) in hosted active runtime until NATANIEL_ATALIA_GIFT_RESERVATIONS_ENABLED=true", async () => {
     const prevVercel = process.env.VERCEL;
     process.env.VERCEL = "1";
     try {
-      const res = await getGiftsRoute(
-        new Request("https://preview.edition.haxrsignature.com/api/gifts?slug=atalianatanielswedding")
+      const res = await reserveGiftsRoute(
+        new Request("https://edition.haxrsignature.com/api/gifts/reserve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            slug: "atalianatanielswedding",
+            itemId: "na-sofa",
+            guestName: "Convidado Sem Abertura",
+            quantity: 1,
+          }),
+        })
       );
       assert.equal(res.status, 403);
       const body = (await res.json()) as { code?: string };

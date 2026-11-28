@@ -499,7 +499,7 @@ export const INVITATIONS: Record<string, InvitationConfig> = {
     experienceType: "ceremonial",
     sourcePath: "/atalianatanielswedding",
     legacyFolder: "nataniel-atalia",
-    status: "draft",
+    status: "active",
     metadata: {
       title: "Atália & Nataniel | Midnight Blue & Dusty Rose · Convite de Casamento",
       date: "2026-12-05",
