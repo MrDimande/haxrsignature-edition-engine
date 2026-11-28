@@ -491,9 +491,11 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       assert.equal(isNatanielAtaliaProductionRuntime(), true);
       assert.equal(isNatanielAtaliaGiftFileStoreAllowed(), false);
 
-      // Even if a file path is configured, getNatanielAtaliaPublicGifts never reads it in prod
-      const giftsProd = await getNatanielAtaliaPublicGifts();
-      assert.equal(giftsProd.find((g) => g.id === "na-sofa")?.availableQuantity, 1);
+      // Even if a file path is configured, getNatanielAtaliaPublicGifts fails closed without Neon and never reads the file store
+      await assert.rejects(
+        () => getNatanielAtaliaPublicGifts(),
+        /Fail-closed: Neon database unconfigured in production\/preview runtime/
+      );
 
       // allowDraftTestOverride must also fail closed in production
       const draftBypassBlocked = await reserveNatanielAtaliaGift({
@@ -507,6 +509,18 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       if (!draftBypassBlocked.success) {
         assert.equal(draftBypassBlocked.code, "GIFT_REGISTRY_CLOSED");
       }
+
+      // Even if reservation flag is explicitly enabled, file store remains blocked without Neon
+      process.env.NATANIEL_ATALIA_GIFT_RESERVATIONS_ENABLED = "true";
+      const fileBlockedEvenIfOpen = await reserveNatanielAtaliaGift({
+        itemId: "na-sofa",
+        guestName: "Tentativa File Prod",
+        quantity: 1,
+        slug: "atalianatanielswedding",
+        allowDraftTestOverride: true,
+      });
+      assert.equal(fileBlockedEvenIfOpen.success, false);
+      delete process.env.NATANIEL_ATALIA_GIFT_RESERVATIONS_ENABLED;
 
       // Vercel Preview
       (process.env as Record<string, string | undefined>).NODE_ENV = "development";
@@ -754,21 +768,30 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     assert.ok(built.html.includes("Mesa de jantar"));
     assert.ok(built.html.includes("atalianatanielswedding"));
 
-    // Suppressed automatically when draft (and in test runtime when NODE_ENV=test)
-    const suppressedDraft = await sendNatanielAtaliaGiftNotificationEmail({
+    // Suppressed automatically in active runtime when gift notifications flag is off (and in NODE_ENV=test)
+    const suppressedByFlag = await sendNatanielAtaliaGiftNotificationEmail({
       reservedBy: "Joana Macamo",
       giftName: "Mesa de jantar",
     });
-    assert.equal(suppressedDraft.sent, false);
+    assert.equal(suppressedByFlag.sent, false);
     assert.equal(
-      suppressedDraft.reason === "suppressed_in_test_runtime" ||
-        suppressedDraft.reason === "suppressed_while_draft",
+      suppressedByFlag.reason === "suppressed_in_test_runtime" ||
+        suppressedByFlag.reason === "gift_notifications_disabled",
       true
     );
 
     const prevNodeEnv = process.env.NODE_ENV;
-    (process.env as Record<string, string | undefined>).NODE_ENV = "test";
     try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      delete process.env.NATANIEL_ATALIA_GIFT_NOTIFY_ENABLED;
+      const suppressedInProd = await sendNatanielAtaliaGiftNotificationEmail({
+        reservedBy: "Joana Macamo",
+        giftName: "Mesa de jantar",
+      });
+      assert.equal(suppressedInProd.sent, false);
+      assert.equal(suppressedInProd.reason, "gift_notifications_disabled");
+
+      (process.env as Record<string, string | undefined>).NODE_ENV = "test";
       const suppressedTest = await sendNatanielAtaliaGiftNotificationEmail({
         reservedBy: "Joana Macamo",
         giftName: "Mesa de jantar",
