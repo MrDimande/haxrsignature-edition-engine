@@ -13,6 +13,8 @@ import { NATANIEL_ATALIA_SLUG } from "@lib/nataniel-atalia-wedding/event-details
 import {
   buildNatanielAtaliaTwoMomentNote,
   extractNatanielAtaliaMomentFromNotes,
+  extractNatanielAtaliaPersonalMessageFromNotes,
+  stripExistingMomentMarkers,
 } from "@lib/nataniel-atalia-wedding/rsvp-moments";
 
 export type EditionRsvpPersistResult =
@@ -147,15 +149,33 @@ export async function persistEditionRsvp(
         const existingMoment = extractNatanielAtaliaMomentFromNotes(
           matchedRow?.guest_notes
         );
-        if (
-          existingMoment &&
-          !extractNatanielAtaliaMomentFromNotes(finalMessageForBride)
-        ) {
+        const existingPersonal = extractNatanielAtaliaPersonalMessageFromNotes(
+          matchedRow?.guest_notes
+        );
+        const incomingMoment =
+          extractNatanielAtaliaMomentFromNotes(finalMessageForBride);
+        const incomingPersonal =
+          stripExistingMomentMarkers(finalMessageForBride);
+
+        if (incomingMoment && !incomingPersonal && existingPersonal) {
+          const rebuiltWithOldPersonal = buildNatanielAtaliaTwoMomentNote({
+            attending,
+            requestedMoment: incomingMoment,
+            rawMessageForBride: existingPersonal,
+            allowExistingDbFallback: true,
+            allowTrustedFormattedInput: true,
+          });
+          if (rebuiltWithOldPersonal.ok) {
+            finalMessageForBride = rebuiltWithOldPersonal.messageForBride;
+          }
+        } else if (existingMoment && !incomingMoment) {
           const rebuilt = buildNatanielAtaliaTwoMomentNote({
             attending,
             requestedMoment: attending ? existingMoment : "declined",
-            rawMessageForBride: finalMessageForBride,
+            rawMessageForBride: incomingPersonal || existingPersonal,
             existingGuestNotes: matchedRow?.guest_notes,
+            allowExistingDbFallback: true,
+            allowTrustedFormattedInput: true,
           });
           if (rebuilt.ok) {
             finalMessageForBride = rebuilt.messageForBride;

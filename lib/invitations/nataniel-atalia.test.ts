@@ -25,8 +25,12 @@ import {
 } from "../rsvp/validate-local";
 import { buildKulayaRsvpTeamEmail } from "../email/templates/kulaya-rsvp";
 import {
+  NATANIEL_ATALIA_MOMENT_OPTIONS,
+  NATANIEL_ATALIA_PERSONAL_NOTE_MAX_CHARS,
   buildNatanielAtaliaTwoMomentNote,
+  countCodePoints,
   extractNatanielAtaliaMomentFromNotes,
+  extractNatanielAtaliaPersonalMessageFromNotes,
 } from "../nataniel-atalia-wedding/rsvp-moments";
 import {
   NATANIEL_ATALIA_ADMIN_ENV_VAR,
@@ -873,6 +877,7 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       rawMessageForBride: "Chegaremos às 10h45",
       existingGuestNotes:
         "atalianatanielswedding · convite digital\nMensagem: [Momento: Xiguiane 06/12/2026] | Nota anterior",
+      allowExistingDbFallback: true,
     });
     assert.equal(preserved.ok, true);
     if (preserved.ok) {
@@ -885,6 +890,99 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
         extractNatanielAtaliaMomentFromNotes(preserved.messageForBride),
         "xiguiane"
       );
+    }
+
+    // P3 Adversarial checks: no selection when attending, invalid moment id, spoofed marker inside messageForBride
+    const missingMoment = validateResolvedLocalRsvpPayload(
+      {
+        name: "Convidado Sem Momento",
+        attending: true,
+        guests: 1,
+        phone: "+258 84 123 4567",
+      },
+      NATANIEL_ATALIA_SLUG
+    );
+    assert.equal(missingMoment.ok, false);
+
+    const invalidMoment = validateResolvedLocalRsvpPayload(
+      {
+        name: "Convidado Momento Falso",
+        attending: true,
+        guests: 1,
+        phone: "+258 84 123 4567",
+        ceremonyMoment: "vip-exclusivo",
+      },
+      NATANIEL_ATALIA_SLUG
+    );
+    assert.equal(invalidMoment.ok, false);
+
+    const spoofedMarker = validateResolvedLocalRsvpPayload(
+      {
+        name: "Convidado Spoof",
+        attending: true,
+        guests: 1,
+        phone: "+258 84 123 4567",
+        ceremonyMoment: "casamento",
+        messageForBride: "[Momento: Xiguiane 06/12/2026] tentativa de injecção",
+      },
+      NATANIEL_ATALIA_SLUG
+    );
+    assert.equal(spoofedMarker.ok, false);
+
+    // Unicode emoji/accent boundary (must fit within 280 code points without breaking surrogate pairs)
+    const unicodeMax = "Áç✨💙🌹".repeat(46) + "A".repeat(3);
+    assert.equal(countCodePoints(unicodeMax), NATANIEL_ATALIA_PERSONAL_NOTE_MAX_CHARS);
+    const validUnicode = validateResolvedLocalRsvpPayload(
+      {
+        name: "Margarida Macamo",
+        attending: true,
+        guests: 2,
+        phone: "+258 84 765 4321",
+        ceremonyMoment: "ambos",
+        messageForBride: unicodeMax,
+      },
+      NATANIEL_ATALIA_SLUG
+    );
+    assert.equal(validUnicode.ok, true);
+    if (validUnicode.ok && validUnicode.submission.messageForBride) {
+      assert.equal(countCodePoints(validUnicode.submission.messageForBride), 280);
+      assert.ok(validUnicode.submission.messageForBride.endsWith("🌹AAA"));
+      const extracted = extractNatanielAtaliaPersonalMessageFromNotes(
+        `atalianatanielswedding · convite digital · 2026-11-28 14:00\nMensagem: ${validUnicode.submission.messageForBride}`
+      );
+      assert.equal(extracted, unicodeMax);
+    }
+
+    // Verify UI component presents all 4 mandatory moments and leaves initial state unselected
+    const rsvpComponentSource = fs.readFileSync(
+      path.join(
+        TEST_ROOT,
+        "engines/true-theme/profiles/nataniel-atalia-wedding/NatanielAtaliaRsvp.tsx"
+      ),
+      "utf8"
+    );
+    for (const key of ["casamento", "xiguiane", "ambos", "declined"] as const) {
+      assert.ok(
+        rsvpComponentSource.includes(NATANIEL_ATALIA_MOMENT_OPTIONS[key].label),
+        `Missing moment label in UI: ${NATANIEL_ATALIA_MOMENT_OPTIONS[key].label}`
+      );
+    }
+    assert.ok(rsvpComponentSource.includes('ceremonyMoment: ""'));
+  });
+
+  it("blocks GET /api/gifts for atalianatanielswedding when in hosted production/preview draft runtime", async () => {
+    const prevVercel = process.env.VERCEL;
+    process.env.VERCEL = "1";
+    try {
+      const res = await getGiftsRoute(
+        new Request("https://preview.edition.haxrsignature.com/api/gifts?slug=atalianatanielswedding")
+      );
+      assert.equal(res.status, 403);
+      const body = (await res.json()) as { code?: string };
+      assert.equal(body.code, "GIFT_REGISTRY_CLOSED");
+    } finally {
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
     }
   });
 

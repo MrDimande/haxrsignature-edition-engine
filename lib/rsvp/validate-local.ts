@@ -206,8 +206,9 @@ export function validateResolvedLocalRsvpPayload(
     const momentNote = buildNatanielAtaliaTwoMomentNote({
       attending: isAttending,
       requestedMoment: ceremonyMoment,
-      rawMessageForBride:
-        typeof messageForBride === "string" ? messageForBride : undefined,
+      rawMessageForBride: messageForBride,
+      allowExistingDbFallback: false,
+      allowTrustedFormattedInput: false,
     });
     if (!momentNote.ok) {
       return validationError(momentNote.error);

@@ -12,6 +12,7 @@ export type UniversalRsvpPayload = {
   name: string;
   attending: boolean;
   guests: number;
+  ceremonyMoment?: string;
   email?: string;
   phone?: string;
   messageForBride?: string;

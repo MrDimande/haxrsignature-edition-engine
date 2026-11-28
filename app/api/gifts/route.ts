@@ -4,6 +4,7 @@ import { getAlexandrinaKennethPublicGifts } from "@lib/alexandrina-kenneth-weddi
 import {
   getNatanielAtaliaPublicGifts,
   isNatanielAtaliaDraftLocked,
+  isNatanielAtaliaProductionRuntime,
 } from "@lib/nataniel-atalia-wedding/gifts/inventory";
 import { NATANIEL_ATALIA_GIFT_CATEGORIES } from "@data/gifts/nataniel-atalia";
 import { NATANIEL_ATALIA_REGISTRY_KEY } from "@lib/nataniel-atalia-wedding/event-details";
@@ -45,6 +46,22 @@ export async function GET(request: Request) {
       context?.giftsRegistryKey === NATANIEL_ATALIA_REGISTRY_KEY ||
       rawSlug === "atalianatanielswedding"
     ) {
+      if (isNatanielAtaliaDraftLocked() && isNatanielAtaliaProductionRuntime()) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "GIFT_REGISTRY_CLOSED",
+            error:
+              "A lista de presentes de Atália & Nataniel encontra-se em modo de revisão (draft).",
+          },
+          {
+            status: 403,
+            headers: {
+              "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+            },
+          }
+        );
+      }
       try {
         const gifts = await getNatanielAtaliaPublicGifts();
         return NextResponse.json(

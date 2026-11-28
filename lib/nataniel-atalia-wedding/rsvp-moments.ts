@@ -16,6 +16,7 @@ export const NATANIEL_ATALIA_MOMENT_OPTIONS: Readonly<
       choice: NatanielAtaliaMomentChoice;
       attending: boolean;
       label: string;
+      shortLabel: string;
       marker: string;
     }
   >
@@ -24,27 +25,52 @@ export const NATANIEL_ATALIA_MOMENT_OPTIONS: Readonly<
     choice: "casamento",
     attending: true,
     label: "Casamento — 05/12/2026",
+    shortLabel: "Casamento (05 Dez)",
     marker: "[Momento: Casamento 05/12/2026]",
   },
   xiguiane: {
     choice: "xiguiane",
     attending: true,
     label: "Xiguiane — 06/12/2026",
+    shortLabel: "Xiguiane (06 Dez)",
     marker: "[Momento: Xiguiane 06/12/2026]",
   },
   ambos: {
     choice: "ambos",
     attending: true,
     label: "Ambos os momentos",
+    shortLabel: "Casamento (05 Dez) & Xiguiane (06 Dez)",
     marker: "[Momentos: Casamento 05/12 + Xiguiane 06/12]",
   },
   declined: {
     choice: "declined",
     attending: false,
-    label: "Não poderei comparecer",
+    label: "Não comparecerá",
+    shortLabel: "Ausência notificada",
     marker: "[Momentos: Não comparecerá]",
   },
 };
+
+// Personal blessing budget when the longest marker ("[Momentos: Casamento 05/12 + Xiguiane 06/12] | ", 48 chars) is prepended
+export const NATANIEL_ATALIA_PERSONAL_NOTE_MAX_CHARS =
+  NATANIEL_ATALIA_RSVP_NOTE_LIMIT -
+  (NATANIEL_ATALIA_MOMENT_OPTIONS.ambos.marker.length + 3);
+
+const SPOOFED_MOMENT_MARKER_PATTERN = /\[\s*momento(?:s)?\s*:[^\]]*\]?/i;
+
+export function countCodePoints(text: string): number {
+  return Array.from(text).length;
+}
+
+export function sliceCodePoints(text: string, maxCodePoints: number): string {
+  if (maxCodePoints <= 0) return "";
+  return Array.from(text).slice(0, maxCodePoints).join("");
+}
+
+export function hasInjectedMomentMarker(text?: string | null): boolean {
+  if (!text) return false;
+  return SPOOFED_MOMENT_MARKER_PATTERN.test(text);
+}
 
 export function normalizeMomentChoice(
   raw: unknown
@@ -80,6 +106,25 @@ export function stripExistingMomentMarkers(rawMessage?: string | null): string {
   return cleaned.replace(/^\s*\|\s*/, "").trim();
 }
 
+/**
+ * Extracts only the preserved personal note/metadata section stored after the moment marker
+ * on the `Mensagem: ...` line of `public.guests.guest_notes`.
+ */
+export function extractNatanielAtaliaPersonalMessageFromNotes(
+  rawGuestNotes?: string | null
+): string {
+  if (!rawGuestNotes) return "";
+  const text = String(rawGuestNotes);
+  const idx = text.indexOf("Mensagem:");
+  if (idx === -1) return "";
+  let msgSegment = text.slice(idx + "Mensagem:".length).trim();
+  const nextMeta = msgSegment.search(/\r?\n(?:Tamanho|Dress code):/);
+  if (nextMeta !== -1) {
+    msgSegment = msgSegment.slice(0, nextMeta);
+  }
+  return stripExistingMomentMarkers(msgSegment);
+}
+
 export type BuildTwoMomentRsvpNoteResult =
   | {
       ok: true;
@@ -94,24 +139,44 @@ export type BuildTwoMomentRsvpNoteResult =
     };
 
 /**
- * Alternativa de evento único Neon via `messageForBride` → `guest_notes`.
- * Nota: trata-se exclusivamente de registo informativo para a organização/admin
- * e notificações, NÃO constituindo controlo independente de elegibilidade por dia.
+ * Evento único Neon com marcador canónico via `messageForBride` → `guest_notes`.
+ * Registo informativo para organização/admin/notificações; não constitui
+ * controlo independente de elegibilidade por dia na entrada.
  */
 export function buildNatanielAtaliaTwoMomentNote(input: {
   attending: boolean;
   requestedMoment?: unknown;
   rawMessageForBride?: unknown;
   existingGuestNotes?: string | null;
+  allowExistingDbFallback?: boolean;
+  allowTrustedFormattedInput?: boolean;
 }): BuildTwoMomentRsvpNoteResult {
+  if (
+    input.rawMessageForBride !== undefined &&
+    input.rawMessageForBride !== null &&
+    typeof input.rawMessageForBride !== "string"
+  ) {
+    return {
+      ok: false,
+      error: "Formato inválido no campo de mensagem aos noivos.",
+    };
+  }
+
   const rawMessageStr =
     typeof input.rawMessageForBride === "string" ? input.rawMessageForBride : "";
 
+  if (!input.allowTrustedFormattedInput && hasInjectedMomentMarker(rawMessageStr)) {
+    return {
+      ok: false,
+      error:
+        "Identificador de momento não é permitido dentro do texto da mensagem; utilize as opções oficiais.",
+    };
+  }
+
   const explicit = normalizeMomentChoice(input.requestedMoment);
-  const fromPayloadNotes = extractNatanielAtaliaMomentFromNotes(rawMessageStr);
-  const fromExistingDb = extractNatanielAtaliaMomentFromNotes(
-    input.existingGuestNotes
-  );
+  const fromExistingDb = input.allowExistingDbFallback
+    ? extractNatanielAtaliaMomentFromNotes(input.existingGuestNotes)
+    : null;
 
   if (
     input.requestedMoment !== undefined &&
@@ -122,11 +187,11 @@ export function buildNatanielAtaliaTwoMomentNote(input: {
     return {
       ok: false,
       error:
-        "Seleccione um momento válido (Casamento 05/12, Xiguiane 06/12, Ambos ou Não poderei comparecer).",
+        "Seleccione um momento válido (Casamento — 05/12/2026, Xiguiane — 06/12/2026, Ambos os momentos ou Não comparecerá).",
     };
   }
 
-  let chosen: NatanielAtaliaMomentChoice | null = explicit ?? fromPayloadNotes;
+  let chosen: NatanielAtaliaMomentChoice | null = explicit;
   if (!chosen) {
     if (!input.attending) {
       chosen = "declined";
@@ -148,14 +213,14 @@ export function buildNatanielAtaliaTwoMomentNote(input: {
     return {
       ok: false,
       error:
-        "Inconsistência: não pode confirmar presença com o marcador 'Não poderei comparecer'.",
+        "Inconsistência: não pode confirmar presença com a opção 'Não comparecerá'.",
     };
   }
   if (!input.attending && meta.attending) {
     return {
       ok: false,
       error:
-        "Inconsistência: seleccione 'Não poderei comparecer' quando não puder estar presente.",
+        "Inconsistência: seleccione 'Não comparecerá' quando não puder estar presente.",
     };
   }
 
@@ -173,9 +238,9 @@ export function buildNatanielAtaliaTwoMomentNote(input: {
   const prefix = `${meta.marker} | `;
   const remainingBudget = Math.max(
     0,
-    NATANIEL_ATALIA_RSVP_NOTE_LIMIT - prefix.length
+    NATANIEL_ATALIA_RSVP_NOTE_LIMIT - countCodePoints(prefix)
   );
-  const fittedPersonal = cleanPersonal.slice(0, remainingBudget).trimEnd();
+  const fittedPersonal = sliceCodePoints(cleanPersonal, remainingBudget).trimEnd();
   const formatted = fittedPersonal ? `${prefix}${fittedPersonal}` : meta.marker;
 
   return {

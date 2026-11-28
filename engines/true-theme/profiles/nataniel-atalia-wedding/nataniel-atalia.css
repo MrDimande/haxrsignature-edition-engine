@@ -12517,3 +12517,20 @@ body.na-artigos-modal-open .audio-toast {
 .nataniel-atalia-experience-root .na-footer-monogram-wrap img {
   filter: drop-shadow(0 8px 22px rgba(184, 155, 112, 0.28));
 }
+
+.nataniel-atalia-experience-root .rsvp-error {
+  background: #8B2635;
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.nataniel-atalia-experience-root .na-rsvp-input-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.68rem;
+  color: #28465F;
+}

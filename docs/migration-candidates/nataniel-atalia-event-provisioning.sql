@@ -39,6 +39,9 @@ DECLARE
   v_existing_id uuid;
   v_new_id uuid := gen_random_uuid();
 BEGIN
+  -- Serializar execuções concorrentes mesmo antes da existência do índice único em Produção
+  PERFORM pg_advisory_xact_lock(hashtext('provision:nataniel-atalia-midnight-rose'));
+
   IF NOT EXISTS (SELECT 1 FROM public.businesses WHERE id = 'haxr-signature') THEN
     RAISE EXCEPTION 'Organização haxr-signature inexistente em public.businesses';
   END IF;
