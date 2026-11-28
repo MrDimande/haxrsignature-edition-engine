@@ -58,6 +58,7 @@ import {
   getNatanielAtaliaPublicGifts,
   isNatanielAtaliaDraftLocked,
   isNatanielAtaliaGiftFileStoreAllowed,
+  isNatanielAtaliaGiftReservationsOpen,
   isNatanielAtaliaProductionRuntime,
   isValidUuid,
   reserveNatanielAtaliaGift,
@@ -78,6 +79,8 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
   afterEach(async () => {
     delete process.env.NATANIEL_ATALIA_GIFTS_STORE_PATH;
     delete process.env.GIFT_REGISTRY_FORCE_FILE;
+    delete process.env.NATANIEL_ATALIA_GIFT_RESERVATIONS_ENABLED;
+    delete process.env.NATANIEL_ATALIA_GIFT_NOTIFY_ENABLED;
     for (const dir of tempStores) {
       await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
     }
@@ -968,6 +971,36 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       );
     }
     assert.ok(rsvpComponentSource.includes('ceremonyMoment: ""'));
+  });
+
+  it("enforces fail-closed runtime gift reservation and notification gates independent of draft status", async () => {
+    assert.equal(isNatanielAtaliaGiftReservationsOpen({}), false);
+    assert.equal(
+      isNatanielAtaliaGiftReservationsOpen({
+        NATANIEL_ATALIA_GIFT_RESERVATIONS_ENABLED: "false",
+      }),
+      false
+    );
+
+    const prevNodeEnv = process.env.NODE_ENV;
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    try {
+      const notifSuppressed = await sendNatanielAtaliaGiftNotificationEmail({
+        reservedBy: "Joana Macamo",
+        giftName: "Mesa de jantar",
+      });
+      assert.equal(notifSuppressed.sent, false);
+      assert.ok(
+        notifSuppressed.reason === "suppressed_while_draft" ||
+          notifSuppressed.reason === "gift_notifications_disabled"
+      );
+    } finally {
+      if (prevNodeEnv === undefined) {
+        delete (process.env as Record<string, string | undefined>).NODE_ENV;
+      } else {
+        (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+      }
+    }
   });
 
   it("blocks GET /api/gifts for atalianatanielswedding when in hosted production/preview draft runtime", async () => {

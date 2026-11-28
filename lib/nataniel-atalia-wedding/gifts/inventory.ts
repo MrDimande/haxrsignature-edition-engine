@@ -116,9 +116,27 @@ export function isValidUuid(value: string | undefined | null): boolean {
   return UUID_PATTERN.test(value.trim());
 }
 
+export const NATANIEL_ATALIA_GIFT_RESERVATIONS_ENV_VAR =
+  "NATANIEL_ATALIA_GIFT_RESERVATIONS_ENABLED" as const;
+
 export function isNatanielAtaliaDraftLocked(): boolean {
   const invitation = INVITATIONS[NATANIEL_ATALIA_SLUG];
   return !invitation || invitation.status !== "active";
+}
+
+/**
+ * Runtime reservation gate exclusivo para Atália & Nataniel (fail-closed por omissão).
+ * Mantém a lista e canais de contribuição visíveis mesmo quando as reservas estão fechadas,
+ * e garante bloqueio imediato no rollback independentemente de `public.events.is_active`.
+ */
+export function isNatanielAtaliaGiftReservationsOpen(
+  env: Readonly<Record<string, string | undefined>> = process.env
+): boolean {
+  if (isNatanielAtaliaDraftLocked()) return false;
+  return (
+    env[NATANIEL_ATALIA_GIFT_RESERVATIONS_ENV_VAR]?.trim().toLowerCase() ===
+    "true"
+  );
 }
 
 /**
@@ -748,6 +766,19 @@ export async function reserveNatanielAtaliaGift(
       code: "GIFT_REGISTRY_CLOSED",
       error:
         "A lista de presentes de Atália & Nataniel encontra-se em modo de revisão (draft). Reservas temporariamente bloqueadas.",
+      items: mergeNatanielAtaliaCatalogWithReservations([]),
+    };
+  }
+
+  if (
+    !isNatanielAtaliaGiftReservationsOpen() &&
+    !input.allowDraftTestOverride
+  ) {
+    return {
+      success: false,
+      code: "GIFT_REGISTRY_CLOSED",
+      error:
+        "As reservas online de presentes encontram-se temporariamente bloqueadas até confirmação final da organização.",
       items: mergeNatanielAtaliaCatalogWithReservations([]),
     };
   }

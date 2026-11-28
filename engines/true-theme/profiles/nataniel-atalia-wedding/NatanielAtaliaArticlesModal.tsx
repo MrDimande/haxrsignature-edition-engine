@@ -1,13 +1,17 @@
 "use client";
 
 import React, { useEffect, useState, useMemo, useRef } from "react";
+import { INVITATIONS } from "@data/invitations";
 import {
   NATANIEL_ATALIA_GIFT_CATEGORIES,
   getNatanielAtaliaInitialPublicGifts,
   type NatanielAtaliaGiftCategory,
   type NatanielAtaliaPublicGiftItem,
 } from "@data/gifts/nataniel-atalia";
-import { NATANIEL_ATALIA_COLORS } from "@lib/nataniel-atalia-wedding/event-details";
+import {
+  NATANIEL_ATALIA_COLORS,
+  NATANIEL_ATALIA_SLUG,
+} from "@lib/nataniel-atalia-wedding/event-details";
 
 const INITIAL_GIFTS: NatanielAtaliaPublicGiftItem[] =
   getNatanielAtaliaInitialPublicGifts();
@@ -283,6 +287,7 @@ export function NatanielAtaliaArticlesModal({
   isOpen,
   onClose,
 }: NatanielAtaliaArticlesModalProps) {
+  const isDraftLocked = INVITATIONS[NATANIEL_ATALIA_SLUG]?.status !== "active";
   const [gifts, setGifts] =
     useState<NatanielAtaliaPublicGiftItem[]>(INITIAL_GIFTS);
   const [reservationsEnabled, setReservationsEnabled] = useState(false);
@@ -416,8 +421,9 @@ export function NatanielAtaliaArticlesModal({
     if (!reservationsEnabled) {
       setFeedback({
         type: "error",
-        message:
-          "Este convite encontra-se em modo de revisão (draft). As reservas online serão activadas após a publicação oficial.",
+        message: isDraftLocked
+          ? "Este convite encontra-se em modo de revisão (draft). As reservas online serão activadas após a publicação oficial."
+          : "As reservas online de presentes encontram-se temporariamente bloqueadas pela organização.",
       });
       return;
     }
@@ -716,7 +722,9 @@ export function NatanielAtaliaArticlesModal({
                           ? "Já escolhido ✓"
                           : reservationsEnabled
                             ? "Escolher presente"
-                            : "Ver artigo (Draft)"}
+                            : isDraftLocked
+                              ? "Ver artigo (Draft)"
+                              : "Consultar artigo"}
                       </span>
                     </button>
                   </div>
@@ -841,8 +849,20 @@ export function NatanielAtaliaArticlesModal({
                       border: `1px solid ${NATANIEL_ATALIA_COLORS.secondary}`,
                     }}
                   >
-                    <strong>Modo de Revisão (Draft):</strong> as reservas reais
-                    encontram-se bloqueadas até à publicação oficial do convite.
+                    {isDraftLocked ? (
+                      <>
+                        <strong>Modo de Revisão (Draft):</strong> as reservas
+                        reais encontram-se bloqueadas até à publicação oficial do
+                        convite.
+                      </>
+                    ) : (
+                      <>
+                        <strong>Lista em Exposição:</strong> os 5 artigos
+                        oficiais e os canais de contribuição estão disponíveis
+                        para consulta; as reservas online aguardam activação da
+                        organização.
+                      </>
+                    )}
                   </div>
                 )}
 

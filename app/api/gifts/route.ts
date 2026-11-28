@@ -4,6 +4,7 @@ import { getAlexandrinaKennethPublicGifts } from "@lib/alexandrina-kenneth-weddi
 import {
   getNatanielAtaliaPublicGifts,
   isNatanielAtaliaDraftLocked,
+  isNatanielAtaliaGiftReservationsOpen,
   isNatanielAtaliaProductionRuntime,
 } from "@lib/nataniel-atalia-wedding/gifts/inventory";
 import { NATANIEL_ATALIA_GIFT_CATEGORIES } from "@data/gifts/nataniel-atalia";
@@ -70,7 +71,9 @@ export async function GET(request: Request) {
             registry: {
               key: NATANIEL_ATALIA_REGISTRY_KEY,
               enabled: true,
-              reservationsEnabled: !isNatanielAtaliaDraftLocked(),
+              reservationsEnabled:
+                !isNatanielAtaliaDraftLocked() &&
+                isNatanielAtaliaGiftReservationsOpen(),
             },
             categories: NATANIEL_ATALIA_GIFT_CATEGORIES,
             gifts,

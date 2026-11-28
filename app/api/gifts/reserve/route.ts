@@ -6,6 +6,7 @@ import { reserveAlexandrinaKennethGift } from "@lib/alexandrina-kenneth-wedding/
 import {
   NATANIEL_ATALIA_REGISTRY_KEY,
   isNatanielAtaliaDraftLocked,
+  isNatanielAtaliaGiftReservationsOpen,
   reserveNatanielAtaliaGift,
 } from "@lib/nataniel-atalia-wedding/gifts/inventory";
 import { sendNatanielAtaliaGiftNotificationEmail } from "@lib/nataniel-atalia-wedding/gifts/send-notification";
@@ -43,14 +44,15 @@ export async function POST(request: Request) {
     }
     if (
       registryKey === NATANIEL_ATALIA_REGISTRY_KEY &&
-      isNatanielAtaliaDraftLocked()
+      (isNatanielAtaliaDraftLocked() || !isNatanielAtaliaGiftReservationsOpen())
     ) {
       return NextResponse.json(
         {
           success: false,
           code: "GIFT_REGISTRY_CLOSED",
-          error:
-            "A lista de presentes de Atália & Nataniel encontra-se em modo de preparação (draft) e ainda não aceita reservas.",
+          error: isNatanielAtaliaDraftLocked()
+            ? "A lista de presentes de Atália & Nataniel encontra-se em modo de preparação (draft) e ainda não aceita reservas."
+            : "As reservas online de presentes encontram-se bloqueadas até autorização expressa da organização.",
         },
         { status: 403, headers: { "Cache-Control": "no-store" } }
       );

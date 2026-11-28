@@ -92,6 +92,12 @@ export async function sendNatanielAtaliaGiftNotificationEmail(
     if (isNatanielAtaliaDraftLocked()) {
       return { sent: false, reason: "suppressed_while_draft" };
     }
+    if (
+      process.env.NATANIEL_ATALIA_GIFT_NOTIFY_ENABLED?.trim().toLowerCase() !==
+      "true"
+    ) {
+      return { sent: false, reason: "gift_notifications_disabled" };
+    }
     if (!areRsvpNotificationsEnabled()) {
       return { sent: false, reason: "notifications_disabled" };
     }
