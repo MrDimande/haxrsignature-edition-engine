@@ -10,6 +10,9 @@ import {
   type AudioPlaybackState,
   type AudioPlaybackAction,
 } from "./audio";
+import { alexandrinaKennethGoldTheme } from "../../theme/definitions/alexandrina-kenneth-gold";
+
+const OFFICIAL_AUDIO_SRC = "/audio/alexandrina-kenneth/ben-fuller-if-i-got-jesus.mp3";
 
 describe("Alexandrina & Kenneth — Audio Availability & State Machine Contract", () => {
   const originalUrlEnv = process.env.NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_URL;
@@ -36,25 +39,25 @@ describe("Alexandrina & Kenneth — Audio Availability & State Machine Contract"
 
     const config = getAlexandrinaKennethAudioConfig();
     assert.equal(config.hasConfiguredOrigin, true);
-    assert.equal(config.authorizedSrc, "/audio/alexandrina-kenneth/say-you-wont-let-go.mp3");
+    assert.equal(config.authorizedSrc, OFFICIAL_AUDIO_SRC);
+    assert.equal(config.placeholderSrc, OFFICIAL_AUDIO_SRC);
     assert.equal(config.customTrackUrl, null);
     assert.equal(config.initialState, "loading");
     assert.equal(config.isAuthorized, true);
     assert.equal(config.licensingStatus, "authorized_commercial");
+    assert.equal(ALEXANDRINA_KENNETH_AUDIO_CONFIG.authorizedSrc, OFFICIAL_AUDIO_SRC);
     assert.equal(audioPlaybackReducer("disabled", { type: "INIT", hasOrigin: true }), "loading");
   });
 
-  // 2. Origem configurada → tentativa de carregamento (loading)
-  it("2. Origem configurada → loading: begins buffering when a verified URL is provided", () => {
+  // 2. Protecção contra variável antiga NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_URL
+  it("2. Origem exclusiva: ignores legacy NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_URL overrides", () => {
     process.env.NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_URL =
-      "https://assets.haxrsignature.com/audio/alexandrina-kenneth/say-you-wont-let-go.mp3";
+      "https://assets.haxrsignature.com/audio/alexandrina-kenneth/legacy-override.mp3";
 
     const config = getAlexandrinaKennethAudioConfig();
     assert.equal(config.hasConfiguredOrigin, true);
-    assert.equal(
-      config.authorizedSrc,
-      "https://assets.haxrsignature.com/audio/alexandrina-kenneth/say-you-wont-let-go.mp3"
-    );
+    assert.equal(config.authorizedSrc, OFFICIAL_AUDIO_SRC);
+    assert.equal(config.customTrackUrl, null);
     assert.equal(config.initialState, "loading");
     assert.equal(config.isAuthorized, true);
     assert.equal(config.licensingStatus, "authorized_commercial");
@@ -135,7 +138,7 @@ describe("Alexandrina & Kenneth — Audio Availability & State Machine Contract"
     delete process.env.NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_ALLOW_LOCAL;
 
     const config = getAlexandrinaKennethAudioConfig();
-    assert.equal(config.authorizedSrc, "/audio/alexandrina-kenneth/say-you-wont-let-go.mp3");
+    assert.equal(config.authorizedSrc, OFFICIAL_AUDIO_SRC);
     assert.equal(config.hasConfiguredOrigin, true);
     assert.equal(config.initialState, "loading");
   });
@@ -146,30 +149,45 @@ describe("Alexandrina & Kenneth — Audio Availability & State Machine Contract"
     process.env.NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_ALLOW_LOCAL = "1";
 
     const config = getAlexandrinaKennethAudioConfig();
-    assert.equal(config.authorizedSrc, "/audio/alexandrina-kenneth/say-you-wont-let-go.mp3");
+    assert.equal(config.authorizedSrc, OFFICIAL_AUDIO_SRC);
     assert.equal(config.hasConfiguredOrigin, true);
     assert.equal(config.initialState, "loading");
     assert.equal(config.isAuthorized, true);
   });
 
-  // 12. Invariant Musical Identity
-  it("12. Invariant Musical Identity: retains canonical title and artist regardless of storage source", () => {
+  // 12. Invariant Musical Identity & Theme Metadata
+  it("12. Invariant Musical Identity: retains canonical title, artist, and theme metadata", () => {
     const config = getAlexandrinaKennethAudioConfig();
-    assert.equal(config.title, "Say You Won't Let Go");
-    assert.equal(config.artist, "James Arthur");
+    assert.equal(config.title, "If I Got Jesus");
+    assert.equal(config.artist, "Ben Fuller");
     assert.equal(config.targetVolume, 0.35);
     assert.equal(config.fadeInDurationMs, 3000);
     assert.equal(config.fadeOutDurationMs, 600);
+
+    assert.equal(alexandrinaKennethGoldTheme.audio.src, OFFICIAL_AUDIO_SRC);
+    assert.equal(alexandrinaKennethGoldTheme.audio.volume, 0.35);
+    assert.equal(alexandrinaKennethGoldTheme.audio.audioStartMode, "explicit-user-choice");
+    assert.equal(alexandrinaKennethGoldTheme.audio.credit?.title, "If I Got Jesus");
+    assert.equal(alexandrinaKennethGoldTheme.audio.credit?.artist, "Ben Fuller");
+    assert.equal(alexandrinaKennethGoldTheme.audio.credit?.rightsHolder, "Ben Fuller / Ben Fuller Music");
   });
 
   // 13. Physical local master file cryptographic integrity verification
   it("13. Release master file SHA-256 and byte-size integrity verification", () => {
-    const mp3Path = path.resolve(
-      process.cwd(),
-      "public/audio/alexandrina-kenneth/say-you-wont-let-go.mp3"
-    );
+    const audioDir = path.resolve(process.cwd(), "public/audio/alexandrina-kenneth");
+    const mp3Path = path.join(audioDir, "ben-fuller-if-i-got-jesus.mp3");
 
-    assert.ok(fs.existsSync(mp3Path), "Commercial master must be present in the release build for integrity verification");
+    assert.ok(fs.existsSync(mp3Path), "Official Ben Fuller master must be present in public/audio/alexandrina-kenneth");
+    assert.equal(
+      fs.existsSync(path.join(audioDir, "say-you-wont-let-go.mp3")),
+      false,
+      "Replaced James Arthur MP3 must not remain in public/audio/alexandrina-kenneth"
+    );
+    assert.equal(
+      fs.existsSync(path.join(audioDir, "say-you-wont-let-go-placeholder.mp3")),
+      false,
+      "Legacy placeholder MP3 must not remain in public/audio/alexandrina-kenneth"
+    );
 
     const fileBuffer = fs.readFileSync(mp3Path);
     const actualHash = crypto
@@ -177,8 +195,8 @@ describe("Alexandrina & Kenneth — Audio Availability & State Machine Contract"
       .update(fileBuffer)
       .digest("hex");
 
-    const EXPECTED_HASH = "e010be1f2bda3a99898414089afccbd8a7869eb7d0fef7a20440c90aac88d547";
-    const EXPECTED_SIZE = 3_431_168;
+    const EXPECTED_HASH = "2a533b6c62338e3ce262fbb3e0365c7fd9e639e4e843d72ceb685dea1357cbba";
+    const EXPECTED_SIZE = 9_103_804;
 
     assert.equal(
       fileBuffer.length,

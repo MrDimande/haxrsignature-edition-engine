@@ -118,7 +118,7 @@ export function AlexandrinaKennethFooter() {
           className="ak-footer-music-credit text-[10px] md:text-[11px] font-sans text-[#d4af37]/85 tracking-[0.16em] uppercase mt-5"
           style={{ letterSpacing: "0.16em" }}
         >
-          Música: “Say You Won&apos;t Let Go” — James Arthur
+          Música: “If I Got Jesus” — Ben Fuller
         </p>
 
         {/* 8. Copyright Oficial */}
