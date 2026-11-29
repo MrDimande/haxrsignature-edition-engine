@@ -1,7 +1,14 @@
 "use client";
 
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { NATANIEL_ATALIA_COUPLE } from "@lib/nataniel-atalia-wedding/event-details";
+import {
+  LUXURY_EASE,
+  NATANIEL_ATALIA_VIEWPORT,
+  hairlineExpandVariants,
+  silkPassageVariants,
+} from "@lib/nataniel-atalia-wedding/motion";
 
 export function NatanielAtaliaFooter() {
   return (
@@ -10,13 +17,17 @@ export function NatanielAtaliaFooter() {
       aria-label="Rodapé do convite"
     >
       {/* Top champagne gold hairline divider */}
-      <div
-        className="absolute top-0 left-0 right-0 h-[1px] z-10 pointer-events-none"
+      <motion.div
+        className="absolute top-0 left-0 right-0 h-[1px] z-10 pointer-events-none origin-center"
         style={{
           background:
             "linear-gradient(90deg, transparent 0%, rgba(184, 155, 112, 0.3) 15%, rgba(220, 198, 161, 0.85) 50%, rgba(184, 155, 112, 0.3) 85%, transparent 100%)",
         }}
         aria-hidden="true"
+        variants={hairlineExpandVariants}
+        initial="hidden"
+        whileInView="visible"
+        viewport={NATANIEL_ATALIA_VIEWPORT}
       />
 
       <div
@@ -24,7 +35,13 @@ export function NatanielAtaliaFooter() {
         style={{ paddingBottom: "130px" }}
       >
         {/* 1. Monograma Oficial A & N em Champagne Gold */}
-        <div className="na-footer-monogram-wrap mb-5">
+        <motion.div
+          className="na-footer-monogram-wrap mb-5"
+          initial={{ opacity: 0, scale: 0.94, y: 12 }}
+          whileInView={{ opacity: 1, scale: 1, y: 0 }}
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+          transition={{ duration: 0.95, ease: LUXURY_EASE }}
+        >
           <Image
             src={NATANIEL_ATALIA_COUPLE.monogram.imageSrc}
             alt={NATANIEL_ATALIA_COUPLE.monogram.alt}
@@ -34,15 +51,22 @@ export function NatanielAtaliaFooter() {
             unoptimized
             className="w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36 object-contain transition-transform duration-500 hover:scale-105"
           />
-        </div>
+        </motion.div>
 
         {/* 2. Eyebrow Cerimonial */}
-        <p className="na-footer-eyebrow font-sans text-[0.68rem] md:text-xs tracking-[0.32em] uppercase text-[#D5A3AE] font-semibold mb-2">
+        <motion.p
+          className="na-footer-eyebrow font-sans text-[0.68rem] md:text-xs tracking-[0.32em] uppercase text-[#D5A3AE] font-semibold mb-2"
+          custom={0.08}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
           Celebração Matrimonial
-        </p>
+        </motion.p>
 
         {/* 3. Nomes Oficiais dos Noivos */}
-        <h3
+        <motion.h3
           className="na-footer-names text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-normal text-[#F7F2EA] leading-tight my-2"
           style={{
             fontFamily:
@@ -51,6 +75,11 @@ export function NatanielAtaliaFooter() {
               "0 4px 28px rgba(12, 28, 44, 0.8), 0 0 36px rgba(184, 155, 112, 0.32)",
           }}
           aria-label={NATANIEL_ATALIA_COUPLE.editorialName}
+          custom={0.16}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
         >
           Atália{" "}
           <span
@@ -60,29 +89,50 @@ export function NatanielAtaliaFooter() {
             &amp;
           </span>{" "}
           Nataniel
-        </h3>
+        </motion.h3>
 
-        {/* 4. Datas dos Dois Momentos */}
-        <p className="na-footer-date-badge font-sans text-[0.75rem] md:text-xs tracking-[0.28em] uppercase text-[#DCC6A1] font-semibold mt-2 mb-6">
-          05 &amp; 06 de Dezembro de 2026 · Xai-Xai &amp; Maputo
-        </p>
+        {/* 4. Data da Cerimónia Única */}
+        <motion.p
+          className="na-footer-date-badge font-sans text-[0.75rem] md:text-xs tracking-[0.28em] uppercase text-[#DCC6A1] font-semibold mt-2 mb-6"
+          custom={0.22}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
+          05 de Dezembro de 2026 · Xai-Xai
+        </motion.p>
 
         {/* 5. Mensagem Cerimonial Oficial */}
-        <div className="na-footer-verse-box max-w-xl mx-auto my-4 px-6 py-6 rounded-2xl border border-[#D5A3AE]/35 bg-[#0C1C2C]/75 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.35)]">
+        <motion.div
+          className="na-footer-verse-box max-w-xl mx-auto my-4 px-6 py-6 rounded-2xl border border-[#D5A3AE]/35 bg-[#0C1C2C]/75 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
+          custom={0.28}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
           <blockquote className="m-0">
             <p className="na-footer-verse-text font-playfair italic text-lg sm:text-xl md:text-2xl leading-relaxed text-[#F7F2EA]/95 font-normal">
               &ldquo;{NATANIEL_ATALIA_COUPLE.ceremonialMessage}&rdquo;
             </p>
             <cite className="na-footer-verse-ref block not-italic font-sans text-[0.7rem] md:text-xs tracking-[0.26em] uppercase text-[#DCC6A1] font-bold mt-3">
-              Casamento (05 Dez) · Xiguiane (06 Dez)
+              Casamento · 05 de Dezembro de 2026 · 11h00
             </cite>
           </blockquote>
-        </div>
+        </motion.div>
 
         {/* 6. Informação Individual */}
-        <p className="na-footer-farewell font-sans text-sm md:text-base text-[#F7F2EA]/85 font-light tracking-wide mt-4 mb-6 max-w-md leading-relaxed">
+        <motion.p
+          className="na-footer-farewell font-sans text-sm md:text-base text-[#F7F2EA]/85 font-light tracking-wide mt-4 mb-6 max-w-md leading-relaxed"
+          custom={0.32}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
           {NATANIEL_ATALIA_COUPLE.guestPassNote}.
-        </p>
+        </motion.p>
 
         {/* Divisor Heráldico Dusty Rose & Champagne Gold */}
         <div

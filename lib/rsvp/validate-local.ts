@@ -209,6 +209,7 @@ export function validateResolvedLocalRsvpPayload(
       rawMessageForBride: messageForBride,
       allowExistingDbFallback: false,
       allowTrustedFormattedInput: false,
+      singleCeremonyOnly: true,
     });
     if (!momentNote.ok) {
       return validationError(momentNote.error);

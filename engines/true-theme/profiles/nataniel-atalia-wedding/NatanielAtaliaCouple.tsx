@@ -2,10 +2,18 @@
 
 import React from "react";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import {
   NATANIEL_ATALIA_COUPLE,
   NATANIEL_ATALIA_MEDIA,
 } from "@lib/nataniel-atalia-wedding/event-details";
+import {
+  NATANIEL_ATALIA_VIEWPORT,
+  galleryUnmaskVariants,
+  lineageConvergeLeftVariants,
+  lineageConvergeRightVariants,
+  silkPassageVariants,
+} from "@lib/nataniel-atalia-wedding/motion";
 
 export function NatanielAtaliaCouple() {
   return (
@@ -15,14 +23,37 @@ export function NatanielAtaliaCouple() {
       aria-labelledby="noivos-heading"
     >
       <div className="container">
-        <div className="section-title">Com amor</div>
-        <h2 className="script-title" id="noivos-heading">
+        <motion.div
+          className="section-title"
+          custom={0}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
+          Com amor
+        </motion.div>
+        <motion.h2
+          className="script-title"
+          id="noivos-heading"
+          custom={0.08}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
           Os Noivos
-        </h2>
+        </motion.h2>
         <div className="couple-wrap">
           <div className="couple-wrap__inner">
             <div className="couple-grid">
-              <div className="couple-card couple-card--bride">
+              <motion.div
+                className="couple-card couple-card--bride"
+                variants={lineageConvergeLeftVariants}
+                initial="hidden"
+                whileInView="visible"
+                viewport={NATANIEL_ATALIA_VIEWPORT}
+              >
                 <h3>{NATANIEL_ATALIA_COUPLE.bride.fullName}</h3>
                 <p className="couple-lineage">
                   A Noiva
@@ -30,9 +61,16 @@ export function NatanielAtaliaCouple() {
                   Filha de Daniel Mabessa{" "}
                   <span className="couple-amp">&amp;</span> Margarida José Macamo
                 </p>
-              </div>
+              </motion.div>
 
-              <div className="couple-photo-column">
+              <motion.div
+                className="couple-photo-column"
+                custom={0.06}
+                variants={galleryUnmaskVariants}
+                initial="hidden"
+                whileInView="visible"
+                viewport={NATANIEL_ATALIA_VIEWPORT}
+              >
                 <figure className="couple-photo relative overflow-hidden">
                   <Image
                     src={NATANIEL_ATALIA_MEDIA.osNoivos}
@@ -45,9 +83,15 @@ export function NatanielAtaliaCouple() {
                     priority
                   />
                 </figure>
-              </div>
+              </motion.div>
 
-              <div className="couple-card couple-card--groom">
+              <motion.div
+                className="couple-card couple-card--groom"
+                variants={lineageConvergeRightVariants}
+                initial="hidden"
+                whileInView="visible"
+                viewport={NATANIEL_ATALIA_VIEWPORT}
+              >
                 <h3>{NATANIEL_ATALIA_COUPLE.groom.fullName}</h3>
                 <p className="couple-lineage">
                   O Noivo
@@ -55,7 +99,7 @@ export function NatanielAtaliaCouple() {
                   Filho de Salvador Semende Cossa{" "}
                   <span className="couple-amp">&amp;</span> Flora Andela
                 </p>
-              </div>
+              </motion.div>
             </div>
           </div>
         </div>

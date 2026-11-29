@@ -1,92 +1,48 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React from "react";
 
-export function NatanielAtaliaAmbient() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+interface NatanielAtaliaAmbientProps {
+  paused?: boolean;
+}
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+const SILK_MOTES = [
+  { left: "8%", top: "24%", size: 4, delay: "0s", duration: "13s", tone: "gold" },
+  { left: "19%", top: "68%", size: 3, delay: "2.2s", duration: "16s", tone: "rose" },
+  { left: "31%", top: "38%", size: 4, delay: "4.1s", duration: "14s", tone: "gold" },
+  { left: "44%", top: "79%", size: 3, delay: "1.3s", duration: "15s", tone: "rose" },
+  { left: "58%", top: "28%", size: 4, delay: "5.4s", duration: "17s", tone: "gold" },
+  { left: "72%", top: "62%", size: 3, delay: "3.1s", duration: "14.5s", tone: "gold" },
+  { left: "84%", top: "34%", size: 4, delay: "0.9s", duration: "16.5s", tone: "rose" },
+  { left: "92%", top: "74%", size: 3, delay: "4.7s", duration: "13.5s", tone: "gold" },
+] as const;
 
-    let animationFrameId: number;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const onResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-    window.addEventListener("resize", onResize, { passive: true });
-
-    const particleCount = Math.min(35, Math.floor(width / 35));
-    const particles = Array.from({ length: particleCount }).map((_, idx) => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      size: Math.random() * 2.2 + 0.8,
-      speedX: (Math.random() - 0.5) * 0.4,
-      speedY: -Math.random() * 0.5 - 0.2,
-      opacity: Math.random() * 0.45 + 0.18,
-      pulse: Math.random() * 0.02 + 0.005,
-      isRose: idx % 3 === 0,
-    }));
-
-    const render = () => {
-      ctx.clearRect(0, 0, width, height);
-
-      for (const p of particles) {
-        p.x += p.speedX;
-        p.y += p.speedY;
-        p.opacity += Math.sin(Date.now() * p.pulse) * 0.005;
-
-        if (p.y < -10) {
-          p.y = height + 10;
-          p.x = Math.random() * width;
-        }
-        if (p.x < -10) p.x = width + 10;
-        if (p.x > width + 10) p.x = -10;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        const alpha = Math.max(0.1, Math.min(0.6, p.opacity));
-        ctx.fillStyle = p.isRose
-          ? `rgba(213, 163, 174, ${alpha})`
-          : `rgba(184, 155, 112, ${alpha})`;
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = p.isRose
-          ? "rgba(213, 163, 174, 0.4)"
-          : "rgba(184, 155, 112, 0.4)";
-        ctx.fill();
-      }
-
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    render();
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-      window.removeEventListener("resize", onResize);
-    };
-  }, []);
-
+export function NatanielAtaliaAmbient({
+  paused = false,
+}: NatanielAtaliaAmbientProps) {
   return (
     <>
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-10 opacity-70"
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          width: "100%",
-          height: "100%",
-        }}
-      />
+      {!paused && (
+        <div
+          className="na-ambient-motes pointer-events-none fixed inset-0 z-10 overflow-hidden"
+          aria-hidden="true"
+        >
+          {SILK_MOTES.map((mote, index) => (
+            <span
+              key={index}
+              className={`na-ambient-mote na-ambient-mote--${mote.tone}`}
+              style={{
+                left: mote.left,
+                top: mote.top,
+                width: `${mote.size}px`,
+                height: `${mote.size}px`,
+                animationDelay: mote.delay,
+                animationDuration: mote.duration,
+              }}
+            />
+          ))}
+        </div>
+      )}
       <div
         id="confettiContainer"
         className="confetti-container pointer-events-none fixed inset-0 overflow-hidden"
@@ -107,7 +63,10 @@ export function NatanielAtaliaAmbient() {
 }
 
 export function triggerCelebrationConfetti() {
-  if (typeof document === "undefined") return;
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
 
   const colors = [
     "#142C43",
@@ -117,7 +76,7 @@ export function triggerCelebrationConfetti() {
     "#E7BCC5",
     "#F7F2EA",
   ];
-  const confettiCount = 50;
+  const confettiCount = 36;
 
   for (let i = 0; i < confettiCount; i++) {
     setTimeout(() => {
@@ -126,16 +85,16 @@ export function triggerCelebrationConfetti() {
         position: fixed;
         top: -12px;
         left: ${Math.random() * 100}%;
-        width: ${Math.random() * 6 + 6}px;
-        height: ${Math.random() * 6 + 6}px;
+        width: ${Math.random() * 5 + 5}px;
+        height: ${Math.random() * 5 + 5}px;
         background: ${colors[Math.floor(Math.random() * colors.length)]};
         border-radius: ${Math.random() > 0.5 ? "50%" : "2px"};
         pointer-events: none;
         z-index: 10000;
-        animation: na_confettiFall ${Math.random() * 1.5 + 2.5}s linear forwards;
+        animation: na_confettiFall ${Math.random() * 1.4 + 2.4}s linear forwards;
       `;
       document.body.appendChild(confetti);
-      setTimeout(() => confetti.remove(), 4000);
-    }, i * 25);
+      setTimeout(() => confetti.remove(), 3900);
+    }, i * 28);
   }
 }

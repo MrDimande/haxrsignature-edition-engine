@@ -28,6 +28,7 @@ import {
   NATANIEL_ATALIA_MOMENT_OPTIONS,
   NATANIEL_ATALIA_PERSONAL_NOTE_MAX_CHARS,
   buildNatanielAtaliaTwoMomentNote,
+  classifyNatanielAtaliaHistoricalRsvp,
   countCodePoints,
   extractNatanielAtaliaMomentFromNotes,
   extractNatanielAtaliaPersonalMessageFromNotes,
@@ -35,6 +36,7 @@ import {
 import {
   NATANIEL_ATALIA_ADMIN_ENV_VAR,
   NATANIEL_ATALIA_CANONICAL_URL,
+  NATANIEL_ATALIA_CASAMENTO_MOMENT,
   NATANIEL_ATALIA_COLORS,
   NATANIEL_ATALIA_CONTRIBUTION_CHANNELS,
   NATANIEL_ATALIA_COUNTDOWN_TARGET_ISO,
@@ -44,7 +46,6 @@ import {
   NATANIEL_ATALIA_REGISTRY_KEY,
   NATANIEL_ATALIA_SLUG,
   NATANIEL_ATALIA_STORAGE_KEYS,
-  NATANIEL_ATALIA_XIGUIANE_ISO,
   buildMomentGoogleCalendarUrl,
   buildMomentIcsContent,
 } from "../nataniel-atalia-wedding/event-details";
@@ -154,7 +155,7 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     assert.equal(NATANIEL_ATALIA_COLORS.text, "#29343D");
   });
 
-  it("isolates context resolver, storage keys, validates active multi-ceremony RSVP, and keeps unrelated drafts locked", () => {
+  it("isolates context resolver, storage keys, validates V2 single-ceremony RSVP, rejects stale Xiguiane payloads, and keeps unrelated drafts locked", () => {
     const ctx = resolveInvitationContext("atalianatanielswedding");
     assert.ok(ctx);
     assert.equal(ctx.slug, "atalianatanielswedding");
@@ -165,8 +166,8 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       "natanielAtaliaPhotosRecord"
     );
 
-    // Unselected moment still fails cleanly even in active state
-    const missingMomentGate = validateLocalRsvpPayload({
+    // Canonical single-ceremony attending payload defaults omitted moment to Casamento (05/12/2026)
+    const canonicalSingleRsvp = validateLocalRsvpPayload({
       slug: "atalianatanielswedding",
       name: "Convidado Teste",
       attending: true,
@@ -174,19 +175,43 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       phone: "+258 84 123 4567",
       honeypot: "",
     });
-    assert.equal(missingMomentGate.ok, false);
+    assert.equal(canonicalSingleRsvp.ok, true);
+    if (canonicalSingleRsvp.ok) {
+      assert.equal(
+        canonicalSingleRsvp.submission.messageForBride,
+        NATANIEL_ATALIA_MOMENT_OPTIONS.casamento.marker
+      );
+    }
 
-    // Valid active multi-ceremony payload passes
+    // Valid active V2 single-ceremony payload passes
     const validActiveRsvp = validateLocalRsvpPayload({
       slug: "atalianatanielswedding",
       name: "Convidado Teste",
       attending: true,
       guests: 2,
       phone: "+258 84 123 4567",
-      ceremonyMoment: "ambos",
+      ceremonyMoment: "casamento",
       honeypot: "",
     });
     assert.equal(validActiveRsvp.ok, true);
+
+    // Stale V1 payloads ('xiguiane' or 'ambos') are rejected politely without silent coercion
+    for (const staleMoment of ["xiguiane", "ambos"] as const) {
+      const staleAttempt = validateLocalRsvpPayload({
+        slug: "atalianatanielswedding",
+        name: "Convidado Cache Antiga",
+        attending: true,
+        guests: 1,
+        phone: "+258 84 123 4567",
+        ceremonyMoment: staleMoment,
+        honeypot: "",
+      });
+      assert.equal(staleAttempt.ok, false);
+      if (!staleAttempt.ok && staleAttempt.outcome === "validation_error") {
+        assert.equal(staleAttempt.status, 400);
+        assert.ok(staleAttempt.body.error.includes("actualiza"));
+      }
+    }
 
     // Other drafts stay fail-closed
     const draftOther = validateLocalRsvpPayload({
@@ -200,7 +225,7 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     assert.equal(draftOther.ok, false);
   });
 
-  it("preserves exact couple data (bride first), parents order, monogram A & N, dates (2026), two moments, coordinates and calendars", () => {
+  it("preserves exact couple data (bride first), parents order, monogram A & N, date (05/12/2026), single Casamento ceremony, coordinates and calendars", () => {
     assert.equal(NATANIEL_ATALIA_COUPLE.editorialName, "Atália & Nataniel");
     assert.equal(
       NATANIEL_ATALIA_COUPLE.fullNames,
@@ -247,14 +272,15 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       NATANIEL_ATALIA_COUNTDOWN_TARGET_ISO,
       "2026-12-05T11:00:00+02:00"
     );
-    assert.equal(NATANIEL_ATALIA_XIGUIANE_ISO, "2026-12-06T11:00:00+02:00");
 
-    assert.equal(NATANIEL_ATALIA_MOMENTS.length, 2);
-    const [casamento, xiguiane] = NATANIEL_ATALIA_MOMENTS;
+    assert.equal(NATANIEL_ATALIA_MOMENTS.length, 1);
+    const [casamento] = NATANIEL_ATALIA_MOMENTS;
+    assert.equal(casamento.id, NATANIEL_ATALIA_CASAMENTO_MOMENT.id);
 
     assert.equal(casamento.title, "Casamento");
     assert.equal(casamento.dateLabel, "Sábado, 05 de Dezembro de 2026");
     assert.equal(casamento.time, "11h00");
+    assert.equal(casamento.locationLabel, "Xai-Xai · Bairro de Marien Ngouabi");
     assert.deepEqual(casamento.coordinates, {
       lat: -25.038901,
       lng: 33.706685,
@@ -264,39 +290,18 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       "https://www.google.com/maps/search/?api=1&query=-25.038901,33.706685"
     );
 
-    assert.equal(xiguiane.title, "Xiguiane");
-    assert.equal(xiguiane.dateLabel, "Domingo, 06 de Dezembro de 2026");
-    assert.equal(xiguiane.time, "11h00");
-    assert.equal(xiguiane.locationLabel, "Bairro do Fomento Sial · Maputo");
-    assert.deepEqual(xiguiane.coordinates, {
-      lat: -25.931031,
-      lng: 32.484805,
-    });
-    assert.equal(
-      xiguiane.mapsUrl,
-      "https://www.google.com/maps/search/?api=1&query=-25.931031,32.484805"
-    );
-
     const gcal = buildMomentGoogleCalendarUrl(casamento);
     assert.ok(gcal.includes("20261205T090000Z"));
     assert.ok(gcal.includes("At%C3%A1lia%20Mabessa"));
     const icsCasamento = buildMomentIcsContent(casamento);
-    const icsXiguiane = buildMomentIcsContent(xiguiane);
     assert.equal(
       casamento.icsFilename,
       "Casamento-Atalia-e-Nataniel-05-12-2026.ics"
     );
-    assert.equal(
-      xiguiane.icsFilename,
-      "Xiguiane-Atalia-e-Nataniel-06-12-2026.ics"
-    );
     assert.ok(icsCasamento.includes("DTSTART:20261205T090000Z"));
     assert.ok(icsCasamento.includes("Atália & Nataniel"));
-    assert.ok(icsXiguiane.includes("DTSTART:20261206T090000Z"));
-    assert.ok(icsXiguiane.includes("Atália & Nataniel"));
     // No invented closing hour (DTEND)
     assert.equal(icsCasamento.includes("DTEND:"), false);
-    assert.equal(icsXiguiane.includes("DTEND:"), false);
   });
 
   it("configures exact 5 gifts without prices/reservations and both official monetary channels", () => {
@@ -850,15 +855,15 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     }
   });
 
-  it("validates two-moment RSVP server-side within 280 chars, enforces max 2 guests, preserves markers, and blocks draft slugs", () => {
-    // Public entrypoint accepts active multi-ceremony atalianatanielswedding payload
+  it("validates single-ceremony V2 RSVP server-side within 280 chars, enforces max 2 guests, classifies legacy markers, and blocks draft slugs", () => {
+    // Public entrypoint accepts active single-ceremony atalianatanielswedding payload
     const publicAttempt = validateLocalRsvpPayload({
       slug: "atalianatanielswedding",
       name: "Convidado Real",
       attending: true,
       guests: 1,
       phone: "841234567",
-      ceremonyMoment: "ambos",
+      ceremonyMoment: "casamento",
     });
     assert.equal(publicAttempt.ok, true);
 
@@ -898,71 +903,92 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     );
     assert.equal(mismatch.ok, false);
 
-    // Preserves marker intact while truncating personal blessing inside 280-char limit
+    // Rejects stale V1 Xiguiane / Ambos submissions explicitly on public validation
+    const staleXiguiane = validateResolvedLocalRsvpPayload(
+      {
+        name: "Convidado Cache Xiguiane",
+        attending: true,
+        guests: 1,
+        phone: "+258 84 123 4567",
+        ceremonyMoment: "xiguiane",
+      },
+      NATANIEL_ATALIA_SLUG
+    );
+    assert.equal(staleXiguiane.ok, false);
+
+    // Preserves Casamento marker intact while truncating personal blessing inside 280-char limit
     const longPersonal = "X".repeat(320);
-    const validAmbos = validateResolvedLocalRsvpPayload(
+    const validCasamento = validateResolvedLocalRsvpPayload(
       {
         name: "Rosa Mabessa",
         attending: true,
         guests: 2,
         phone: "+258 84 123 4567",
-        ceremonyMoment: "ambos",
+        ceremonyMoment: "casamento",
         messageForBride: longPersonal,
       },
       NATANIEL_ATALIA_SLUG
     );
-    assert.equal(validAmbos.ok, true);
-    if (validAmbos.ok) {
-      assert.ok(validAmbos.submission.messageForBride);
-      assert.ok(validAmbos.submission.messageForBride.length <= 280);
+    assert.equal(validCasamento.ok, true);
+    if (validCasamento.ok) {
+      assert.ok(validCasamento.submission.messageForBride);
+      assert.ok(validCasamento.submission.messageForBride.length <= 280);
       assert.ok(
-        validAmbos.submission.messageForBride.startsWith(
-          "[Momentos: Casamento 05/12 + Xiguiane 06/12] | "
+        validCasamento.submission.messageForBride.startsWith(
+          "[Momento: Casamento 05/12/2026] | "
         )
       );
 
-      // Email notification template includes Observação with preserved moment marker
+      // Email notification template includes Observação with preserved Casamento marker
       const email = buildKulayaRsvpTeamEmail(
-        validAmbos.submission,
+        validCasamento.submission,
         "Edition · Casamento · Atália & Nataniel",
         NATANIEL_ATALIA_SLUG
       );
-      assert.ok(email.html.includes("[Momentos: Casamento 05/12 + Xiguiane 06/12]"));
+      assert.ok(email.html.includes("[Momento: Casamento 05/12/2026]"));
     }
 
-    // Repeat submission preserves previous DB marker when omitted in repeat update
+    // Historical classifier & DB helper compatibility preserved for legacy audit rows
+    const classifiedLegacyXiguiane = classifyNatanielAtaliaHistoricalRsvp({
+      attending: true,
+      status: "confirmed",
+      guestNotes:
+        "atalianatanielswedding · convite digital\nMensagem: [Momento: Xiguiane 06/12/2026] | Nota antiga",
+    });
+    assert.equal(classifiedLegacyXiguiane.category, "xiguiane_legacy_only");
+    assert.equal(classifiedLegacyXiguiane.requiresReconfirmation, true);
+
+    const classifiedLegacyAmbos = classifyNatanielAtaliaHistoricalRsvp({
+      attending: true,
+      status: "confirmed",
+      guestNotes:
+        "atalianatanielswedding · convite digital\nMensagem: [Momentos: Casamento 05/12 + Xiguiane 06/12] | Nota antiga",
+    });
+    assert.equal(classifiedLegacyAmbos.category, "ambos_legacy");
+    assert.equal(classifiedLegacyAmbos.requiresReconfirmation, false);
+
+    // Repeat submission in historical helper mode preserves previous DB marker when explicitly allowed
     const preserved = buildNatanielAtaliaTwoMomentNote({
       attending: true,
       rawMessageForBride: "Chegaremos às 10h45",
       existingGuestNotes:
-        "atalianatanielswedding · convite digital\nMensagem: [Momento: Xiguiane 06/12/2026] | Nota anterior",
+        "atalianatanielswedding · convite digital\nMensagem: [Momento: Casamento 05/12/2026] | Nota anterior",
       allowExistingDbFallback: true,
     });
     assert.equal(preserved.ok, true);
     if (preserved.ok) {
-      assert.equal(preserved.momentChoice, "xiguiane");
+      assert.equal(preserved.momentChoice, "casamento");
       assert.equal(
         preserved.messageForBride,
-        "[Momento: Xiguiane 06/12/2026] | Chegaremos às 10h45"
+        "[Momento: Casamento 05/12/2026] | Chegaremos às 10h45"
       );
       assert.equal(
         extractNatanielAtaliaMomentFromNotes(preserved.messageForBride),
-        "xiguiane"
+        "casamento"
       );
     }
 
-    // P3 Adversarial checks: no selection when attending, invalid moment id, spoofed marker inside messageForBride
-    const missingMoment = validateResolvedLocalRsvpPayload(
-      {
-        name: "Convidado Sem Momento",
-        attending: true,
-        guests: 1,
-        phone: "+258 84 123 4567",
-      },
-      NATANIEL_ATALIA_SLUG
-    );
-    assert.equal(missingMoment.ok, false);
-
+    // Adversarial checks: invalid moment id, spoofed marker inside messageForBride
     const invalidMoment = validateResolvedLocalRsvpPayload(
       {
         name: "Convidado Momento Falso",
@@ -982,7 +1008,7 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
         guests: 1,
         phone: "+258 84 123 4567",
         ceremonyMoment: "casamento",
-        messageForBride: "[Momento: Xiguiane 06/12/2026] tentativa de injecção",
+        messageForBride: "[Momento: Casamento 05/12/2026] tentativa de injecção",
       },
       NATANIEL_ATALIA_SLUG
     );
@@ -997,14 +1023,14 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
         attending: true,
         guests: 2,
         phone: "+258 84 765 4321",
-        ceremonyMoment: "ambos",
+        ceremonyMoment: "casamento",
         messageForBride: unicodeMax,
       },
       NATANIEL_ATALIA_SLUG
     );
     assert.equal(validUnicode.ok, true);
     if (validUnicode.ok && validUnicode.submission.messageForBride) {
-      assert.equal(countCodePoints(validUnicode.submission.messageForBride), 280);
+      assert.ok(countCodePoints(validUnicode.submission.messageForBride) <= 280);
       assert.ok(validUnicode.submission.messageForBride.endsWith("🌹AAA"));
       const extracted = extractNatanielAtaliaPersonalMessageFromNotes(
         `atalianatanielswedding · convite digital · 2026-11-28 14:00\nMensagem: ${validUnicode.submission.messageForBride}`
@@ -1012,7 +1038,7 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       assert.equal(extracted, unicodeMax);
     }
 
-    // Verify UI component presents all 4 mandatory moments and leaves initial state unselected
+    // Verify V2 UI presents ONLY single-ceremony Yes/No choices and leaves initial state unselected
     const rsvpComponentSource = fs.readFileSync(
       path.join(
         TEST_ROOT,
@@ -1020,12 +1046,12 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       ),
       "utf8"
     );
-    for (const key of ["casamento", "xiguiane", "ambos", "declined"] as const) {
-      assert.ok(
-        rsvpComponentSource.includes(NATANIEL_ATALIA_MOMENT_OPTIONS[key].label),
-        `Missing moment label in UI: ${NATANIEL_ATALIA_MOMENT_OPTIONS[key].label}`
-      );
-    }
+    assert.ok(rsvpComponentSource.includes("Sim, com muito gosto!"));
+    assert.ok(
+      rsvpComponentSource.includes("Infelizmente, não poderei comparecer.")
+    );
+    assert.equal(/xiguiane/i.test(rsvpComponentSource), false);
+    assert.equal(/ambos/i.test(rsvpComponentSource), false);
     assert.ok(rsvpComponentSource.includes('ceremonyMoment: ""'));
   });
 
@@ -1084,6 +1110,19 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
     }
   });
 
+  it("enforces zero SSR opacity:0 traps on CoverGate and ensures smooth reduced-motion compliance", () => {
+    const coverSource = fs.readFileSync(
+      path.join(
+        TEST_ROOT,
+        "engines/true-theme/profiles/nataniel-atalia-wedding/NatanielAtaliaCoverGate.tsx"
+      ),
+      "utf8"
+    );
+    assert.ok(coverSource.includes("initial={false}"));
+    assert.ok(coverSource.includes("Abrir convite"));
+    assert.ok(coverSource.includes("05 de Dezembro de 2026 · Xai-Xai"));
+  });
+
   it("has all required isolated media files on disk and zero residual Alexandrina & Kenneth references", () => {
     const publicMedia = [
       NATANIEL_ATALIA_MEDIA.capa,
@@ -1100,6 +1139,7 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
 
     const filesToScan = [
       "lib/nataniel-atalia-wedding/event-details.ts",
+      "lib/nataniel-atalia-wedding/motion.ts",
       "lib/nataniel-atalia-wedding/audio.ts",
       "lib/nataniel-atalia-wedding/gifts/inventory.ts",
       "lib/nataniel-atalia-wedding/rsvp-moments.ts",
@@ -1124,6 +1164,31 @@ describe("Atália & Nataniel — Registry, Isolation, Draft Security & Fidelity"
       "engines/true-theme/profiles/nataniel-atalia-wedding/NatanielAtaliaAmbient.tsx",
       "engines/true-theme/profiles/nataniel-atalia-wedding/nataniel-atalia.css",
     ];
+
+    const publicSingleCeremonyFiles = filesToScan.filter(
+      (f) => f !== "lib/nataniel-atalia-wedding/rsvp-moments.ts"
+    );
+
+    const forbiddenPublicXiguiane = [
+      /xiguiane/i,
+      /fomento\s*sial/i,
+      /06\s*(?:de\s*)?dezembro/i,
+      /06\/12/,
+      /32\.484805/,
+      /-25\.931031/,
+      /dois momentos/i,
+    ];
+
+    for (const rel of publicSingleCeremonyFiles) {
+      const content = fs.readFileSync(path.join(TEST_ROOT, rel), "utf8");
+      for (const re of forbiddenPublicXiguiane) {
+        assert.equal(
+          re.test(content),
+          false,
+          `Removed Xiguiane reference ${re} still present in public V2 file ${rel}`
+        );
+      }
+    }
 
     const forbidden = [
       /alexandrina/i,

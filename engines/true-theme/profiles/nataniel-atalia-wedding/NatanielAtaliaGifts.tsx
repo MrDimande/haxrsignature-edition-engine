@@ -1,11 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
+import { motion } from "framer-motion";
 import { NatanielAtaliaArticlesModal } from "./NatanielAtaliaArticlesModal";
 import {
   NATANIEL_ATALIA_COLORS,
   NATANIEL_ATALIA_CONTRIBUTION_CHANNELS,
 } from "@lib/nataniel-atalia-wedding/event-details";
+import {
+  NATANIEL_ATALIA_VIEWPORT,
+  silkPassageVariants,
+} from "@lib/nataniel-atalia-wedding/motion";
 
 function HauteCoutureGiftIcon({
   className = "w-6 h-6",
@@ -72,10 +77,15 @@ export function NatanielAtaliaGifts() {
 
   return (
     <>
-      <div
+      <motion.div
         className="na-gifts-panel panel gift-box gift-box--premium panel--presentes-layout"
         id="presentes"
         aria-labelledby="presentes-heading"
+        custom={0.08}
+        variants={silkPassageVariants}
+        initial="hidden"
+        whileInView="visible"
+        viewport={NATANIEL_ATALIA_VIEWPORT}
       >
         <div className="na-gifts-panel__inner">
           <div className="na-gifts-header">
@@ -152,24 +162,26 @@ export function NatanielAtaliaGifts() {
 
           {/* CTA Principal da Lista Oficial de 5 Artigos */}
           <div className="na-gifts-cta-wrap">
-            <button
+            <motion.button
               type="button"
               className="btn presentes-lista-btn na-gifts-modal-btn cursor-pointer"
               id="openArtigosModal"
               onClick={() => setIsModalOpen(true)}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.98 }}
             >
               <HauteCoutureGiftIcon
                 className="w-4 h-4 shrink-0"
                 color="currentColor"
               />
               <span>Ver Lista de Presentes</span>
-            </button>
+            </motion.button>
             <p className="na-gifts-modal-hint">
               Consulta os 5 artigos oficiais escolhidos para o nosso lar.
             </p>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       <NatanielAtaliaArticlesModal
         isOpen={isModalOpen}

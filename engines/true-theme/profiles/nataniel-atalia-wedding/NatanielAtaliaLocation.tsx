@@ -1,14 +1,20 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
   NATANIEL_ATALIA_COLORS,
-  NATANIEL_ATALIA_MOMENTS,
+  NATANIEL_ATALIA_CASAMENTO_MOMENT,
   buildMomentGoogleCalendarUrl,
   buildMomentIcsContent,
   type NatanielAtaliaMoment,
-  type NatanielAtaliaMomentId,
 } from "@lib/nataniel-atalia-wedding/event-details";
+import {
+  NATANIEL_ATALIA_VIEWPORT,
+  lineageConvergeLeftVariants,
+  lineageConvergeRightVariants,
+  silkPassageVariants,
+} from "@lib/nataniel-atalia-wedding/motion";
 
 function HauteCoutureMapPinIcon({
   className = "w-5 h-5",
@@ -290,15 +296,10 @@ function downloadMomentIcs(moment: NatanielAtaliaMoment) {
 }
 
 export function NatanielAtaliaLocation() {
-  const [selectedMomentId, setSelectedMomentId] =
-    useState<NatanielAtaliaMomentId>("casamento");
   const [mapScale, setMapScale] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const selectedMoment =
-    NATANIEL_ATALIA_MOMENTS.find((m) => m.id === selectedMomentId) ||
-    NATANIEL_ATALIA_MOMENTS[0];
-
+  const selectedMoment = NATANIEL_ATALIA_CASAMENTO_MOMENT;
   const googleCalendarUrl = buildMomentGoogleCalendarUrl(selectedMoment);
 
   const zoomIn = () => setMapScale((prev) => Math.min(3, prev * 1.2));
@@ -321,65 +322,47 @@ export function NatanielAtaliaLocation() {
       aria-labelledby="location-heading"
     >
       <div className="container">
-        <div className="section-title">Localização</div>
-        <h2 className="script-title" id="location-heading">
+        <motion.div
+          className="section-title"
+          custom={0}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
+          Localização
+        </motion.div>
+        <motion.h2
+          className="script-title"
+          id="location-heading"
+          custom={0.08}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
           Onde nos encontramos
-        </h2>
-        <p className="lead">
-          Conhece as coordenadas oficiais do Casamento em Xai-Xai e do Xiguiane
-          no Bairro do Fomento Sial.
-        </p>
-
-        {/* Seletor dos Dois Momentos */}
-        <div
-          className="na-ceremony-tabs-wrap flex flex-wrap items-center justify-center gap-3 mb-8"
-          role="tablist"
-          aria-label="Selecione o momento da celebração"
+        </motion.h2>
+        <motion.p
+          className="lead"
+          custom={0.16}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
         >
-          {NATANIEL_ATALIA_MOMENTS.map((moment) => {
-            const isSelected = moment.id === selectedMomentId;
-            return (
-              <button
-                key={moment.id}
-                type="button"
-                role="tab"
-                id={`tab-${moment.id}`}
-                aria-controls={`panel-${moment.id}`}
-                aria-selected={isSelected}
-                onClick={() => {
-                  setSelectedMomentId(moment.id);
-                  setMapScale(1);
-                }}
-                className={`na-ceremony-tab ${isSelected ? "is-active" : ""}`}
-              >
-                <div className="na-ceremony-tab__header">
-                  <span className="na-ceremony-tab__title">{moment.title}</span>
-                  {isSelected && (
-                    <span
-                      className="na-ceremony-tab__heraldic"
-                      aria-hidden="true"
-                    >
-                      ❖
-                    </span>
-                  )}
-                </div>
-                <div className="na-ceremony-tab__time-badge">
-                  <span className="na-ceremony-tab__time">
-                    {moment.shortDateLabel.slice(0, 6)} · {moment.time}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+          Conhece as coordenadas oficiais do nosso Casamento em Xai-Xai, no
+          Bairro de Marien Ngouabi.
+        </motion.p>
 
-        <div
-          className="location-grid"
-          id={`panel-${selectedMoment.id}`}
-          role="tabpanel"
-          aria-labelledby={`tab-${selectedMoment.id}`}
-        >
-          <div className="location-info">
+        <div className="location-grid" id={`panel-${selectedMoment.id}`}>
+          <motion.div
+            className="location-info"
+            variants={lineageConvergeLeftVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={NATANIEL_ATALIA_VIEWPORT}
+          >
             <div className="venue-card venue-card--premium">
               <div className="venue-header">
                 <span className="text-xs uppercase tracking-widest text-[#28465F] font-semibold block mb-1">
@@ -498,9 +481,15 @@ export function NatanielAtaliaLocation() {
                 </button>
               </div>
             </div>
-          </div>
+          </motion.div>
 
-          <div className="location-map">
+          <motion.div
+            className="location-map"
+            variants={lineageConvergeRightVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={NATANIEL_ATALIA_VIEWPORT}
+          >
             <div
               ref={containerRef}
               className="map-container relative overflow-hidden rounded-2xl shadow-lg flex items-center justify-center min-h-[450px]"
@@ -586,7 +575,7 @@ export function NatanielAtaliaLocation() {
                 </button>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

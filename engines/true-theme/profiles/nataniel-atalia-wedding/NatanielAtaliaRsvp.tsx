@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { INVITATIONS } from "@data/invitations";
 import {
   NATANIEL_ATALIA_COLORS,
+  NATANIEL_ATALIA_CASAMENTO_MOMENT,
   NATANIEL_ATALIA_COUPLE,
-  NATANIEL_ATALIA_MOMENTS,
   NATANIEL_ATALIA_SLUG,
   buildMomentGoogleCalendarUrl,
   buildMomentIcsContent,
@@ -14,8 +15,9 @@ import {
   NATANIEL_ATALIA_MOMENT_OPTIONS,
   NATANIEL_ATALIA_PERSONAL_NOTE_MAX_CHARS,
   countCodePoints,
-  type NatanielAtaliaMomentChoice,
+  type NatanielAtaliaActiveCeremonyChoice,
 } from "@lib/nataniel-atalia-wedding/rsvp-moments";
+import { LUXURY_EASE, REVEAL_EASE } from "@lib/nataniel-atalia-wedding/motion";
 import { submitUniversalRsvp } from "@lib/rsvp/universal-client";
 import { triggerCelebrationConfetti } from "./NatanielAtaliaAmbient";
 
@@ -209,33 +211,21 @@ function normalizePhoneForSubmission(raw: string): string {
 }
 
 const MOMENT_CARDS: ReadonlyArray<{
-  choice: NatanielAtaliaMomentChoice;
+  choice: NatanielAtaliaActiveCeremonyChoice;
   title: string;
   desc: string;
   attending: boolean;
 }> = [
   {
     choice: "casamento",
-    title: "Casamento — 05/12/2026",
-    desc: "Xai-Xai · Bairro de Marien Ngouabi (11h00).",
-    attending: true,
-  },
-  {
-    choice: "xiguiane",
-    title: "Xiguiane — 06/12/2026",
-    desc: "Maputo · Bairro do Fomento Sial (11h00).",
-    attending: true,
-  },
-  {
-    choice: "ambos",
-    title: "Ambos os momentos",
-    desc: "Participarei no Casamento (05/12) e no Xiguiane (06/12).",
+    title: "Sim, com muito gosto!",
+    desc: "Confirmarei a minha presença no Casamento · Sábado, 05 de Dezembro de 2026 às 11h00 em Xai-Xai.",
     attending: true,
   },
   {
     choice: "declined",
-    title: "Não comparecerá",
-    desc: "Não poderei estar, mas celebro convosco em oração e carinho.",
+    title: "Infelizmente, não poderei comparecer.",
+    desc: "Não poderei estar em Xai-Xai, mas celebro convosco em oração e carinho.",
     attending: false,
   },
 ];
@@ -249,7 +239,7 @@ export function NatanielAtaliaRsvp() {
     email: string;
     telefone: string;
     acompanhantes: string;
-    ceremonyMoment: "" | NatanielAtaliaMomentChoice;
+    ceremonyMoment: "" | NatanielAtaliaActiveCeremonyChoice;
     restricoes: string;
     mensagem: string;
   }>({
@@ -267,17 +257,14 @@ export function NatanielAtaliaRsvp() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successStatus, setSuccessStatus] = useState<null | {
     attending: boolean;
-    momentChoice: NatanielAtaliaMomentChoice;
+    momentChoice: NatanielAtaliaActiveCeremonyChoice;
     name: string;
     guestsCount: number;
     companionName?: string;
     phone: string;
   }>(null);
 
-  const isAttendingSelected =
-    formData.ceremonyMoment === "casamento" ||
-    formData.ceremonyMoment === "xiguiane" ||
-    formData.ceremonyMoment === "ambos";
+  const isAttendingSelected = formData.ceremonyMoment === "casamento";
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -303,7 +290,7 @@ export function NatanielAtaliaRsvp() {
     }
   };
 
-  const handleMomentSelect = (choice: NatanielAtaliaMomentChoice) => {
+  const handleMomentSelect = (choice: NatanielAtaliaActiveCeremonyChoice) => {
     setFormData((prev) => ({ ...prev, ceremonyMoment: choice }));
     setErrorMessage("");
   };
@@ -315,7 +302,7 @@ export function NatanielAtaliaRsvp() {
   const validate = (): boolean => {
     if (!formData.ceremonyMoment) {
       setErrorMessage(
-        "Por favor, indica em qual momento irás celebrar connosco (Casamento, Xiguiane, Ambos os momentos ou Não comparecerá)."
+        "Por favor, selecciona se poderás estar connosco no Casamento (Sim, com muito gosto! ou Infelizmente, não poderei comparecer.)."
       );
       return false;
     }
@@ -429,16 +416,18 @@ export function NatanielAtaliaRsvp() {
     }
   };
 
-  const downloadMomentIcs = (momentIndex: 0 | 1) => {
-    const moment = NATANIEL_ATALIA_MOMENTS[momentIndex];
+  const downloadCasamentoIcs = () => {
+    const moment = NATANIEL_ATALIA_CASAMENTO_MOMENT;
     const ics = buildMomentIcsContent(moment);
     const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
+    link.href = url;
     link.setAttribute("download", moment.icsFilename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleOpenGiftsModal = () => {
@@ -471,8 +460,9 @@ export function NatanielAtaliaRsvp() {
         </h3>
 
         <p className="na-gifts-lead">
-          {NATANIEL_ATALIA_COUPLE.guestPassNote}. A tua presença no Casamento
-          (05 Dez) e no Xiguiane (06 Dez) é a nossa maior alegria.
+          {NATANIEL_ATALIA_COUPLE.guestPassNote}. A tua presença no nosso
+          Casamento em Xai-Xai (Sábado, 05 de Dezembro de 2026) é a nossa maior
+          alegria.
         </p>
       </div>
 
@@ -484,13 +474,16 @@ export function NatanielAtaliaRsvp() {
       )}
 
       {successStatus ? (
-        <div
-          className={`rsvp-confirmation na-rsvp-success-card animate-in fade-in duration-300 ${
+        <motion.div
+          className={`rsvp-confirmation na-rsvp-success-card ${
             successStatus.attending
               ? "rsvp-confirmation--yes"
               : "rsvp-confirmation--no"
           }`}
           role="status"
+          initial={{ opacity: 0, y: 14, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.55, ease: LUXURY_EASE }}
         >
           <div className="na-rsvp-success-crest">
             {successStatus.attending ? (
@@ -534,13 +527,13 @@ export function NatanielAtaliaRsvp() {
                 </span>
               </div>
               <div className="na-rsvp-receipt-row">
-                <span className="na-rsvp-receipt-label">Momento(s)</span>
+                <span className="na-rsvp-receipt-label">Cerimónia</span>
                 <span className="na-rsvp-receipt-value">
                   <strong>
-                    {
-                      NATANIEL_ATALIA_MOMENT_OPTIONS[successStatus.momentChoice]
-                        .label
-                    }
+                    {successStatus.momentChoice === "casamento"
+                      ? "Casamento — Sábado, 05/12/2026 · 11h00 · Xai-Xai"
+                      : NATANIEL_ATALIA_MOMENT_OPTIONS[successStatus.momentChoice]
+                          .label}
                   </strong>
                 </span>
               </div>
@@ -594,67 +587,38 @@ export function NatanielAtaliaRsvp() {
           </div>
 
           <div className="na-rsvp-success-actions">
-            {successStatus.attending &&
-              (successStatus.momentChoice === "casamento" ||
-                successStatus.momentChoice === "ambos") && (
-                <>
-                  <a
-                    href={buildMomentGoogleCalendarUrl(NATANIEL_ATALIA_MOMENTS[0])}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="na-rsvp-btn-calendar"
-                    style={{ textDecoration: "none" }}
-                  >
-                    <AtelierCalendarIcon
-                      className="w-4 h-4"
-                      color={NATANIEL_ATALIA_COLORS.accent}
-                    />
-                    <span>Google Calendar · Casamento (05/12)</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => downloadMomentIcs(0)}
-                    className="na-rsvp-btn-calendar"
-                  >
-                    <AtelierCalendarIcon
-                      className="w-4 h-4"
-                      color={NATANIEL_ATALIA_COLORS.primary}
-                    />
-                    <span>Guardar Casamento (.ics)</span>
-                  </button>
-                </>
-              )}
-
-            {successStatus.attending &&
-              (successStatus.momentChoice === "xiguiane" ||
-                successStatus.momentChoice === "ambos") && (
-                <>
-                  <a
-                    href={buildMomentGoogleCalendarUrl(NATANIEL_ATALIA_MOMENTS[1])}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="na-rsvp-btn-calendar"
-                    style={{ textDecoration: "none" }}
-                  >
-                    <AtelierCalendarIcon
-                      className="w-4 h-4"
-                      color={NATANIEL_ATALIA_COLORS.accent}
-                    />
-                    <span>Google Calendar · Xiguiane (06/12)</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => downloadMomentIcs(1)}
-                    className="na-rsvp-btn-calendar"
-                  >
-                    <AtelierCalendarIcon
-                      className="w-4 h-4"
-                      color={NATANIEL_ATALIA_COLORS.primary}
-                    />
-                    <span>Guardar Xiguiane (.ics)</span>
-                  </button>
-                </>
-              )}
+            {successStatus.attending && (
+              <>
+                <motion.a
+                  href={buildMomentGoogleCalendarUrl(NATANIEL_ATALIA_CASAMENTO_MOMENT)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="na-rsvp-btn-calendar"
+                  style={{ textDecoration: "none" }}
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.985 }}
+                >
+                  <AtelierCalendarIcon
+                    className="w-4 h-4"
+                    color={NATANIEL_ATALIA_COLORS.accent}
+                  />
+                  <span>Google Calendar · Casamento (05/12)</span>
+                </motion.a>
+                <motion.button
+                  type="button"
+                  onClick={downloadCasamentoIcs}
+                  className="na-rsvp-btn-calendar cursor-pointer"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.985 }}
+                >
+                  <AtelierCalendarIcon
+                    className="w-4 h-4"
+                    color={NATANIEL_ATALIA_COLORS.primary}
+                  />
+                  <span>Guardar Casamento (.ics)</span>
+                </motion.button>
+              </>
+            )}
 
             <button
               type="button"
@@ -685,7 +649,7 @@ export function NatanielAtaliaRsvp() {
               Alterar ou enviar nova confirmação
             </button>
           </div>
-        </div>
+        </motion.div>
       ) : (
         <div className="rsvp-main-block" style={{ marginTop: "14px" }}>
           {errorMessage && (
@@ -719,7 +683,7 @@ export function NatanielAtaliaRsvp() {
                 }}
               >
                 <span>
-                  Em qual momento vais participar?{" "}
+                  Vais celebrar connosco o Casamento (05/12/2026)?{" "}
                   <span style={{ color: NATANIEL_ATALIA_COLORS.accent }}>*</span>
                 </span>
                 {formData.ceremonyMoment && (
@@ -739,7 +703,7 @@ export function NatanielAtaliaRsvp() {
               <div
                 className="na-rsvp-choice-grid"
                 role="radiogroup"
-                aria-label="Escolha do momento cerimonial"
+                aria-label="Confirmação de presença no casamento"
               >
                 {MOMENT_CARDS.map((card) => {
                   const isSelected = formData.ceremonyMoment === card.choice;
@@ -749,7 +713,7 @@ export function NatanielAtaliaRsvp() {
                       : "is-selected-no"
                     : "";
                   return (
-                    <button
+                    <motion.button
                       key={card.choice}
                       type="button"
                       data-moment-choice={card.choice}
@@ -757,11 +721,11 @@ export function NatanielAtaliaRsvp() {
                       onClick={() => handleMomentSelect(card.choice)}
                       role="radio"
                       aria-checked={isSelected}
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.985 }}
                     >
                       <div className="na-rsvp-choice-card__badge">
-                        {card.choice === "xiguiane" ? (
-                          <AtelierCalendarIcon className="w-4 h-4" />
-                        ) : card.attending ? (
+                        {card.attending ? (
                           <AtelierDiamondIcon className="w-4 h-4" />
                         ) : (
                           <AtelierDoveIcon className="w-4 h-4" />
@@ -781,7 +745,7 @@ export function NatanielAtaliaRsvp() {
                         )}
                       </h4>
                       <p className="na-rsvp-choice-card__desc">{card.desc}</p>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
@@ -855,91 +819,110 @@ export function NatanielAtaliaRsvp() {
               </div>
             </div>
 
-            {isAttendingSelected && (
-              <div className="animate-in fade-in duration-300">
-                <div className="form-group">
-                  <label>Acompanhantes (máximo 2 pessoas)</label>
-                  <div
-                    className="na-rsvp-guests-pills"
-                    role="radiogroup"
-                    aria-label="Número de acompanhantes"
-                  >
-                    <button
-                      type="button"
-                      className={`na-rsvp-guest-pill ${formData.acompanhantes === "0" ? "is-active" : ""}`}
-                      onClick={() => handleGuestsSelect("0")}
-                      role="radio"
-                      aria-checked={formData.acompanhantes === "0"}
+            <AnimatePresence initial={false}>
+              {isAttendingSelected && (
+                <motion.div
+                  key="na-rsvp-attending-details"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.4, ease: REVEAL_EASE }}
+                  style={{ overflow: "hidden" }}
+                >
+                  <div className="form-group">
+                    <label>Acompanhantes (máximo 2 pessoas)</label>
+                    <div
+                      className="na-rsvp-guests-pills"
+                      role="radiogroup"
+                      aria-label="Número de acompanhantes"
                     >
-                      <span>Apenas eu (1 pessoa)</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`na-rsvp-guest-pill ${formData.acompanhantes === "1" ? "is-active" : ""}`}
-                      onClick={() => handleGuestsSelect("1")}
-                      role="radio"
-                      aria-checked={formData.acompanhantes === "1"}
+                      <button
+                        type="button"
+                        className={`na-rsvp-guest-pill ${formData.acompanhantes === "0" ? "is-active" : ""}`}
+                        onClick={() => handleGuestsSelect("0")}
+                        role="radio"
+                        aria-checked={formData.acompanhantes === "0"}
+                      >
+                        <span>Apenas eu (1 pessoa)</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`na-rsvp-guest-pill ${formData.acompanhantes === "1" ? "is-active" : ""}`}
+                        onClick={() => handleGuestsSelect("1")}
+                        role="radio"
+                        aria-checked={formData.acompanhantes === "1"}
+                      >
+                        <span>Eu e +1 acompanhante (2 pessoas)</span>
+                      </button>
+                    </div>
+
+                    <select
+                      id="acompanhantes"
+                      name="acompanhantes"
+                      value={formData.acompanhantes}
+                      onChange={handleChange}
+                      style={{ display: "none" }}
+                      tabIndex={-1}
+                      aria-hidden="true"
                     >
-                      <span>Eu e +1 acompanhante (2 pessoas)</span>
-                    </button>
+                      <option value="0">Apenas eu (1 pessoa)</option>
+                      <option value="1">Eu e +1 acompanhante (2 pessoas)</option>
+                    </select>
                   </div>
 
-                  <select
-                    id="acompanhantes"
-                    name="acompanhantes"
-                    value={formData.acompanhantes}
-                    onChange={handleChange}
-                    style={{ display: "none" }}
-                    tabIndex={-1}
-                    aria-hidden="true"
-                  >
-                    <option value="0">Apenas eu (1 pessoa)</option>
-                    <option value="1">Eu e +1 acompanhante (2 pessoas)</option>
-                  </select>
-                </div>
-
-                {formData.acompanhantes === "1" && (
-                  <div className="na-rsvp-companion-wrap animate-in fade-in duration-200">
-                    <label htmlFor="nomeAcompanhante">
-                      Nome do(a) acompanhante{" "}
-                      <span
-                        style={{
-                          fontSize: "0.68rem",
-                          textTransform: "none",
-                          color: NATANIEL_ATALIA_COLORS.midnightLight,
-                          fontWeight: 500,
-                        }}
+                  <AnimatePresence initial={false}>
+                    {formData.acompanhantes === "1" && (
+                      <motion.div
+                        key="na-rsvp-companion-field"
+                        className="na-rsvp-companion-wrap"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.32, ease: REVEAL_EASE }}
+                        style={{ overflow: "hidden" }}
                       >
-                        (opcional)
-                      </span>
+                        <label htmlFor="nomeAcompanhante">
+                          Nome do(a) acompanhante{" "}
+                          <span
+                            style={{
+                              fontSize: "0.68rem",
+                              textTransform: "none",
+                              color: NATANIEL_ATALIA_COLORS.midnightLight,
+                              fontWeight: 500,
+                            }}
+                          >
+                            (opcional)
+                          </span>
+                        </label>
+                        <input
+                          id="nomeAcompanhante"
+                          name="nomeAcompanhante"
+                          type="text"
+                          placeholder="Nome e apelido do acompanhante"
+                          value={formData.nomeAcompanhante}
+                          onChange={handleChange}
+                          autoComplete="off"
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <div className="form-group" style={{ marginTop: "14px" }}>
+                    <label htmlFor="restricoes">
+                      Restrições alimentares (opcional)
                     </label>
                     <input
-                      id="nomeAcompanhante"
-                      name="nomeAcompanhante"
+                      id="restricoes"
+                      name="restricoes"
                       type="text"
-                      placeholder="Nome e apelido do acompanhante"
-                      value={formData.nomeAcompanhante}
+                      placeholder="Ex.: Vegetariano, alergia..."
+                      value={formData.restricoes}
                       onChange={handleChange}
-                      autoComplete="off"
                     />
                   </div>
-                )}
-
-                <div className="form-group" style={{ marginTop: "14px" }}>
-                  <label htmlFor="restricoes">
-                    Restrições alimentares (opcional)
-                  </label>
-                  <input
-                    id="restricoes"
-                    name="restricoes"
-                    type="text"
-                    placeholder="Ex.: Vegetariano, alergia..."
-                    value={formData.restricoes}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <div className="form-group">
               <label htmlFor="mensagem">
@@ -994,7 +977,7 @@ export function NatanielAtaliaRsvp() {
 
             <div className="na-rsvp-quick-calendar">
               <a
-                href={buildMomentGoogleCalendarUrl(NATANIEL_ATALIA_MOMENTS[0])}
+                href={buildMomentGoogleCalendarUrl(NATANIEL_ATALIA_CASAMENTO_MOMENT)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="na-rsvp-btn-calendar"
@@ -1008,38 +991,14 @@ export function NatanielAtaliaRsvp() {
               </a>
               <button
                 type="button"
-                onClick={() => downloadMomentIcs(0)}
-                className="na-rsvp-btn-calendar"
+                onClick={downloadCasamentoIcs}
+                className="na-rsvp-btn-calendar cursor-pointer"
               >
                 <AtelierCalendarIcon
                   className="w-4 h-4"
                   color={NATANIEL_ATALIA_COLORS.primary}
                 />
                 <span>Guardar Casamento (.ics)</span>
-              </button>
-              <a
-                href={buildMomentGoogleCalendarUrl(NATANIEL_ATALIA_MOMENTS[1])}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="na-rsvp-btn-calendar"
-                style={{ textDecoration: "none" }}
-              >
-                <AtelierCalendarIcon
-                  className="w-4 h-4"
-                  color={NATANIEL_ATALIA_COLORS.accent}
-                />
-                <span>Adicionar Xiguiane (06/12) ao Google Calendar</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => downloadMomentIcs(1)}
-                className="na-rsvp-btn-calendar"
-              >
-                <AtelierCalendarIcon
-                  className="w-4 h-4"
-                  color={NATANIEL_ATALIA_COLORS.primary}
-                />
-                <span>Guardar Xiguiane (.ics)</span>
               </button>
             </div>
           </form>

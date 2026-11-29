@@ -6,6 +6,15 @@ export type NatanielAtaliaMomentChoice =
   | "ambos"
   | "declined";
 
+export type NatanielAtaliaActiveCeremonyChoice = "casamento" | "declined";
+
+export type NatanielAtaliaHistoricalCategory =
+  | "casamento_confirmed"
+  | "xiguiane_legacy_only"
+  | "ambos_legacy"
+  | "declined"
+  | "unmarked";
+
 export const NATANIEL_ATALIA_RSVP_MAX_GUESTS = 2 as const;
 export const NATANIEL_ATALIA_RSVP_NOTE_LIMIT = 280 as const;
 
@@ -139,9 +148,45 @@ export type BuildTwoMomentRsvpNoteResult =
     };
 
 /**
+ * Classifica um registo de convidado histórico sem mutar marcadores gravados na BD.
+ * Utilizado em auditorias para distinguir confirmações válidas para 05/12 de registos
+ * históricos que mencionavam o extinto Xiguiane de 06/12.
+ */
+export function classifyNatanielAtaliaHistoricalRsvp(input: {
+  attending?: boolean | null;
+  status?: string | null;
+  guestNotes?: string | null;
+}): {
+  marker: NatanielAtaliaMomentChoice | null;
+  category: NatanielAtaliaHistoricalCategory;
+  requiresReconfirmation: boolean;
+} {
+  const marker = extractNatanielAtaliaMomentFromNotes(input.guestNotes);
+  const isDeclined =
+    input.attending === false ||
+    input.status === "declined" ||
+    marker === "declined";
+
+  if (isDeclined) {
+    return { marker, category: "declined", requiresReconfirmation: false };
+  }
+  if (marker === "casamento") {
+    return { marker, category: "casamento_confirmed", requiresReconfirmation: false };
+  }
+  if (marker === "xiguiane") {
+    return { marker, category: "xiguiane_legacy_only", requiresReconfirmation: true };
+  }
+  if (marker === "ambos") {
+    return { marker, category: "ambos_legacy", requiresReconfirmation: false };
+  }
+  return { marker: null, category: "unmarked", requiresReconfirmation: false };
+}
+
+/**
  * Evento único Neon com marcador canónico via `messageForBride` → `guest_notes`.
- * Registo informativo para organização/admin/notificações; não constitui
- * controlo independente de elegibilidade por dia na entrada.
+ * Registo informativo para organização/admin/notificações. Na V2 (Single Ceremony),
+ * `singleCeremonyOnly: true` aceita exclusivamente `casamento` (05/12/2026) ou `declined`,
+ * rejeitando payloads obsoletos (`xiguiane` / `ambos`) sem conversão silenciosa.
  */
 export function buildNatanielAtaliaTwoMomentNote(input: {
   attending: boolean;
@@ -150,6 +195,7 @@ export function buildNatanielAtaliaTwoMomentNote(input: {
   existingGuestNotes?: string | null;
   allowExistingDbFallback?: boolean;
   allowTrustedFormattedInput?: boolean;
+  singleCeremonyOnly?: boolean;
 }): BuildTwoMomentRsvpNoteResult {
   if (
     input.rawMessageForBride !== undefined &&
@@ -186,8 +232,20 @@ export function buildNatanielAtaliaTwoMomentNote(input: {
   ) {
     return {
       ok: false,
+      error: input.singleCeremonyOnly
+        ? "Seleccione uma opção válida de presença (Casamento — 05/12/2026 em Xai-Xai ou Não comparecerá)."
+        : "Seleccione um momento válido (Casamento — 05/12/2026, Xiguiane — 06/12/2026, Ambos os momentos ou Não comparecerá).",
+    };
+  }
+
+  if (
+    input.singleCeremonyOnly &&
+    (explicit === "xiguiane" || explicit === "ambos")
+  ) {
+    return {
+      ok: false,
       error:
-        "Seleccione um momento válido (Casamento — 05/12/2026, Xiguiane — 06/12/2026, Ambos os momentos ou Não comparecerá).",
+        "Esta versão do formulário está desactualizada: apenas a cerimónia de Casamento (05/12/2026 em Xai-Xai) se encontra activa. Por favor, actualiza a página e confirma novamente a tua presença.",
     };
   }
 
@@ -195,6 +253,8 @@ export function buildNatanielAtaliaTwoMomentNote(input: {
   if (!chosen) {
     if (!input.attending) {
       chosen = "declined";
+    } else if (input.singleCeremonyOnly) {
+      chosen = "casamento";
     } else if (fromExistingDb && fromExistingDb !== "declined") {
       chosen = fromExistingDb;
     }

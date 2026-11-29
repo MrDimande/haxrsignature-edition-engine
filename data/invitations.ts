@@ -504,10 +504,10 @@ export const INVITATIONS: Record<string, InvitationConfig> = {
       title: "Atália & Nataniel | Midnight Blue & Dusty Rose · Convite de Casamento",
       date: "2026-12-05",
       time: "11h00",
-      location: "Xai-Xai & Maputo, Moçambique",
+      location: "Xai-Xai, Bairro de Marien Ngouabi, Moçambique",
       subtitle: "Em nome do amor que nos une e sob a bênção de Deus.",
       description:
-        "Casamento de Atália Mabessa & Nataniel Cossa — Casamento em 05 de Dezembro de 2026 às 11h00 (Xai-Xai) e Xiguiane em 06 de Dezembro de 2026 às 11h00 (Bairro do Fomento Sial, Maputo).",
+        "Casamento de Atália Mabessa & Nataniel Cossa — Sábado, 05 de Dezembro de 2026 às 11h00 em Xai-Xai, Bairro de Marien Ngouabi, Moçambique.",
       eventDate: "2026-12-05",
       eventType: "Casamento",
       dressCode: "Formal Elegante · Midnight Blue & Dusty Rose",
