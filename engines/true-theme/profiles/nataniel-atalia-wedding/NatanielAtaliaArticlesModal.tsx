@@ -905,9 +905,15 @@ export function NatanielAtaliaArticlesModal({
                     role="alert"
                   >
                     {feedback.type === "success" ? (
-                      <AtelierCheckIcon className="shrink-0" color="#166534" />
+                      <AtelierCheckIcon
+                        className="w-5 h-5 shrink-0"
+                        color="#166534"
+                      />
                     ) : (
-                      <AtelierAlertIcon className="shrink-0" color="#991B1B" />
+                      <AtelierAlertIcon
+                        className="w-5 h-5 shrink-0"
+                        color="#991B1B"
+                      />
                     )}
                     <span>{feedback.message}</span>
                   </div>
