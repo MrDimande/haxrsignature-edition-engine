@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState, useMemo, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { NATANIEL_ATALIA_TRANSITIONS } from "@lib/nataniel-atalia-wedding/motion";
 import { INVITATIONS } from "@data/invitations";
 import {
   NATANIEL_ATALIA_GIFT_CATEGORIES,
@@ -486,25 +488,34 @@ export function NatanielAtaliaArticlesModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="artigos-modal-overlay na-atelier-overlay is-open"
-      id="artigosModalOverlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="artigos-modal-title"
-      aria-describedby="artigos-modal-desc"
-    >
-      <div
-        ref={modalRef}
-        className="artigos-modal na-atelier-modal"
-        id="artigosModalDialog"
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="na-artigos-modal-overlay"
+          className="artigos-modal-overlay na-atelier-overlay is-open"
+          id="artigosModalOverlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="artigos-modal-title"
+          aria-describedby="artigos-modal-desc"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={NATANIEL_ATALIA_TRANSITIONS.modalBackdrop}
+        >
+          <motion.div
+            ref={modalRef}
+            className="artigos-modal na-atelier-modal"
+            id="artigosModalDialog"
+            initial={{ opacity: 0, y: 16, scale: 0.975 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={NATANIEL_ATALIA_TRANSITIONS.modalSurface}
+          >
         <div className="na-atelier-header">
           <div className="na-atelier-header__lead">
             <div className="na-atelier-header__eyebrow">
@@ -741,13 +752,19 @@ export function NatanielAtaliaArticlesModal({
           </span>
         </div>
 
-        {activeItem && (
-          <div
-            className="na-atelier-drawer animate-in fade-in duration-200"
-            id="reservationFormContainer"
-            role="region"
-            aria-label="Painel de Confirmação de Presente"
-          >
+        <AnimatePresence>
+          {activeItem && (
+            <motion.div
+              key={`drawer-${activeItem.id}`}
+              className="na-atelier-drawer"
+              id="reservationFormContainer"
+              role="region"
+              aria-label="Painel de Confirmação de Presente"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={NATANIEL_ATALIA_TRANSITIONS.modalSurface}
+            >
             <div className="na-atelier-drawer__header">
               <div className="na-atelier-header__eyebrow">
                 <AtelierGiftRibbonIcon
@@ -1005,9 +1022,12 @@ export function NatanielAtaliaArticlesModal({
                 </form>
               </div>
             </div>
-          </div>
-        )}
-      </div>
-    </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

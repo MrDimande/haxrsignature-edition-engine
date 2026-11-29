@@ -1,4 +1,4 @@
-export type NatanielAtaliaMomentId = "casamento" | "xiguiane";
+export type NatanielAtaliaMomentId = "casamento";
 
 export interface NatanielAtaliaMoment {
   id: NatanielAtaliaMomentId;
@@ -39,8 +39,6 @@ export const NATANIEL_ATALIA_ADMIN_ENV_VAR =
 
 export const NATANIEL_ATALIA_COUNTDOWN_TARGET_ISO =
   "2026-12-05T11:00:00+02:00" as const;
-export const NATANIEL_ATALIA_XIGUIANE_ISO =
-  "2026-12-06T11:00:00+02:00" as const;
 export const NATANIEL_ATALIA_TIMEZONE = "Africa/Maputo" as const;
 
 export const NATANIEL_ATALIA_COUPLE = {
@@ -117,7 +115,7 @@ export const NATANIEL_ATALIA_MOMENTS: readonly NatanielAtaliaMoment[] = [
     country: "Moçambique",
     referenceNote: "Bairro de Marien Ngouabi, Cidade de Xai-Xai",
     scheduleNote:
-      "Início às 11h00 (hora local de Maputo). Celebração do Casamento de Atália & Nataniel.",
+      "Início às 11h00 · Celebração do Casamento de Atália & Nataniel em Xai-Xai.",
     coordinates: {
       lat: -25.038901,
       lng: 33.706685,
@@ -136,39 +134,10 @@ export const NATANIEL_ATALIA_MOMENTS: readonly NatanielAtaliaMoment[] = [
     photoSrc: NATANIEL_ATALIA_MEDIA.segundaCapa,
     photoAlt: "Atália Mabessa & Nataniel Cossa — Casamento em Xai-Xai",
   },
-  {
-    id: "xiguiane",
-    title: "Xiguiane",
-    dateLabel: "Domingo, 06 de Dezembro de 2026",
-    shortDateLabel: "06 de Dezembro de 2026",
-    weekday: "Domingo",
-    time: "11h00",
-    isoStart: NATANIEL_ATALIA_XIGUIANE_ISO,
-    locationLabel: "Bairro do Fomento Sial · Maputo",
-    city: "Maputo",
-    country: "Moçambique",
-    referenceNote: "Bairro do Fomento Sial, Cidade de Maputo",
-    scheduleNote:
-      "Início às 11h00 (hora local de Maputo). Celebração do Xiguiane de Atália & Nataniel.",
-    coordinates: {
-      lat: -25.931031,
-      lng: 32.484805,
-    },
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=-25.931031,32.484805",
-    directionsUrl:
-      "https://www.google.com/maps/dir/?api=1&destination=-25.931031%2C32.484805",
-    wazeUrl: "https://waze.com/ul?ll=-25.931031%2C32.484805&navigate=yes",
-    embedUrl:
-      "https://maps.google.com/maps?q=-25.931031,32.484805&hl=pt&z=16&output=embed",
-    icsUid: "nataniel-atalia-xiguiane-20261206@haxrsignature.com",
-    icsFilename: "Xiguiane-Atalia-e-Nataniel-06-12-2026.ics",
-    calendarStartUtc: "20261206T090000Z",
-    calendarDescription:
-      "Xiguiane de Atália Mabessa & Nataniel Cossa — Domingo, 06 de Dezembro de 2026 às 11h00 no Bairro do Fomento Sial, Maputo.",
-    photoSrc: NATANIEL_ATALIA_MEDIA.jornadaIntimidade,
-    photoAlt: "Atália Mabessa & Nataniel Cossa — Xiguiane no Bairro do Fomento Sial",
-  },
 ];
+
+export const NATANIEL_ATALIA_CASAMENTO_MOMENT: NatanielAtaliaMoment =
+  NATANIEL_ATALIA_MOMENTS[0];
 
 export interface MonetaryContributionChannel {
   id: "emola" | "bim";

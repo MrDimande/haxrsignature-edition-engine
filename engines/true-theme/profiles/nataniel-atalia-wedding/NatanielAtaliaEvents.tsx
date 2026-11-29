@@ -1,12 +1,19 @@
 "use client";
 
 import React from "react";
+import { motion } from "framer-motion";
 import {
+  NATANIEL_ATALIA_CASAMENTO_MOMENT,
   NATANIEL_ATALIA_COUPLE,
-  NATANIEL_ATALIA_MOMENTS,
+  buildMomentGoogleCalendarUrl,
   buildMomentIcsContent,
   type NatanielAtaliaMoment,
 } from "@lib/nataniel-atalia-wedding/event-details";
+import {
+  NATANIEL_ATALIA_VIEWPORT,
+  ceremonyDiptychVariants,
+  silkPassageVariants,
+} from "@lib/nataniel-atalia-wedding/motion";
 
 function downloadMomentIcs(moment: NatanielAtaliaMoment) {
   const ics = buildMomentIcsContent(moment);
@@ -62,6 +69,9 @@ function AtelierCalendarTinyIcon() {
 }
 
 export function NatanielAtaliaEvents() {
+  const moment = NATANIEL_ATALIA_CASAMENTO_MOMENT;
+  const googleCalendarUrl = buildMomentGoogleCalendarUrl(moment);
+
   return (
     <section
       className="love-section"
@@ -69,44 +79,91 @@ export function NatanielAtaliaEvents() {
       aria-labelledby="love-heading"
     >
       <div className="container">
-        <div className="section-title">Com amor</div>
-        <h2 className="script-title" id="love-heading">
-          Celebra connosco estes momentos
-        </h2>
-        <p className="lead">{NATANIEL_ATALIA_COUPLE.ceremonialMessage}</p>
+        <motion.div
+          className="section-title"
+          custom={0}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
+          A Cerimónia
+        </motion.div>
+        <motion.h2
+          className="script-title"
+          id="love-heading"
+          custom={0.08}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
+          Celebra connosco o nosso casamento
+        </motion.h2>
+        <motion.p
+          className="lead"
+          custom={0.16}
+          variants={silkPassageVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={NATANIEL_ATALIA_VIEWPORT}
+        >
+          {NATANIEL_ATALIA_COUPLE.ceremonialMessage}
+        </motion.p>
 
-        <div className="events-grid">
-          {NATANIEL_ATALIA_MOMENTS.map((moment) => (
-            <article key={moment.id} className="event-card">
-              <div className="event-content">
-                <div className="event-title">{moment.title}</div>
-                <div className="event-meta">{moment.dateLabel}</div>
-                <div className="event-time">{moment.time}</div>
-                <div className="event-venue">{moment.locationLabel}</div>
-                <div className="na-event-card-actions">
-                  <a
-                    href={moment.mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="na-event-action-pill"
-                    aria-label={`Abrir localização de ${moment.title} no Google Maps`}
-                  >
-                    <AtelierPinTinyIcon />
-                    <span>Google Maps</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => downloadMomentIcs(moment)}
-                    className="na-event-action-pill cursor-pointer"
-                    aria-label={`Adicionar ${moment.title} ao calendário (.ics)`}
-                  >
-                    <AtelierCalendarTinyIcon />
-                    <span>Calendário</span>
-                  </button>
-                </div>
+        <div className="events-grid events-grid--single">
+          <motion.article
+            key={moment.id}
+            className="event-card event-card--single"
+            variants={ceremonyDiptychVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={NATANIEL_ATALIA_VIEWPORT}
+          >
+            <div className="event-content">
+              <div className="event-title">{moment.title}</div>
+              <div className="event-meta">{moment.dateLabel}</div>
+              <div className="event-time">{moment.time}</div>
+              <div className="event-venue">{moment.locationLabel}</div>
+              <div className="na-event-card-actions">
+                <motion.a
+                  href={moment.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="na-event-action-pill"
+                  aria-label={`Abrir localização do ${moment.title} no Google Maps`}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <AtelierPinTinyIcon />
+                  <span>Google Maps</span>
+                </motion.a>
+                <motion.a
+                  href={googleCalendarUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="na-event-action-pill"
+                  aria-label={`Adicionar ${moment.title} ao Google Calendar`}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <AtelierCalendarTinyIcon />
+                  <span>Google Calendar</span>
+                </motion.a>
+                <motion.button
+                  type="button"
+                  onClick={() => downloadMomentIcs(moment)}
+                  className="na-event-action-pill cursor-pointer"
+                  aria-label={`Guardar ${moment.title} no calendário (.ics)`}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <AtelierCalendarTinyIcon />
+                  <span>Calendário (.ics)</span>
+                </motion.button>
               </div>
-            </article>
-          ))}
+            </div>
+          </motion.article>
         </div>
       </div>
     </section>

@@ -12336,26 +12336,21 @@ body.na-artigos-modal-open .audio-toast {
   border: 2px solid #DCC6A1 !important;
 }
 
-/* Adaptação Mínima para 2 Momentos (Casamento & Xiguiane) */
-@media (min-width: 981px) {
-  .nataniel-atalia-experience-root .events-grid {
-    grid-template-columns: repeat(2, minmax(0, 460px)) !important;
-    justify-content: center !important;
-  }
+/* Adaptação Single Ceremony V2: Casamento Única em Xai-Xai (05 Dez 2026) */
+.nataniel-atalia-experience-root .events-grid,
+.nataniel-atalia-experience-root .events-grid--single {
+  grid-template-columns: minmax(0, 540px) !important;
+  justify-content: center !important;
 }
 
-.nataniel-atalia-experience-root .event-card:nth-child(1) {
+.nataniel-atalia-experience-root .event-card:nth-child(1),
+.nataniel-atalia-experience-root .event-card--single {
   background:
-    linear-gradient(180deg, rgba(12, 28, 44, 0.15), rgba(12, 28, 44, 0.88)),
-    url("/images/nataniel-atalia/segunda-capa.jpg") 50% 25% no-repeat !important;
+    linear-gradient(180deg, rgba(12, 28, 44, 0.14), rgba(12, 28, 44, 0.9)),
+    url("/images/nataniel-atalia/segunda-capa.jpg") 50% 24% no-repeat !important;
   background-size: cover !important;
-}
-
-.nataniel-atalia-experience-root .event-card:nth-child(2) {
-  background:
-    linear-gradient(180deg, rgba(12, 28, 44, 0.15), rgba(12, 28, 44, 0.88)),
-    url("/images/nataniel-atalia/jornada-intimidade.jpg") 50% 25% no-repeat !important;
-  background-size: cover !important;
+  border: 1px solid rgba(220, 198, 161, 0.45) !important;
+  box-shadow: 0 22px 54px rgba(12, 28, 44, 0.22) !important;
 }
 
 .nataniel-atalia-experience-root .event-content {
@@ -12533,4 +12528,205 @@ body.na-artigos-modal-open .audio-toast {
   margin-top: 5px;
   font-size: 0.68rem;
   color: #28465F;
+}
+
+/* ============================================================================
+   HAXR V2 CINEMATIC LUXURY REFINEMENT — "The Unfolding of Forever"
+   Propriedades GPU-friendly (transform, opacity). Sem alterações fora do escopo.
+   ============================================================================ */
+
+/* Moldura arquitetónica fina no envelope da capa */
+.nataniel-atalia-experience-root .na-cover-atelier-frame {
+  position: absolute;
+  inset: clamp(10px, 2vw, 22px);
+  z-index: 6;
+  pointer-events: none;
+  border: 1px solid rgba(220, 198, 161, 0.28);
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px rgba(213, 163, 174, 0.12);
+}
+
+/* Abas acetinadas que apenas surgem e deslizam ao abrir o convite */
+.nataniel-atalia-experience-root .na-envelope-wing {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 51%;
+  z-index: 25;
+  pointer-events: none;
+  will-change: transform, opacity;
+  background: linear-gradient(
+    180deg,
+    rgba(12, 28, 44, 0.94) 0%,
+    rgba(20, 44, 67, 0.88) 100%
+  );
+}
+
+.nataniel-atalia-experience-root .na-envelope-wing--top {
+  top: 0;
+  border-bottom: 1px solid rgba(220, 198, 161, 0.35);
+}
+
+.nataniel-atalia-experience-root .na-envelope-wing--bottom {
+  bottom: 0;
+  border-top: 1px solid rgba(220, 198, 161, 0.35);
+}
+
+/* Selo Monograma Oficial A & N na Capa */
+.nataniel-atalia-experience-root .na-cover-seal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: clamp(4px, 1vh, 10px);
+}
+
+.nataniel-atalia-experience-root .na-cover-seal__halo {
+  position: absolute;
+  width: clamp(54px, 9vw, 78px);
+  height: clamp(54px, 9vw, 78px);
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(220, 198, 161, 0.28) 0%,
+    rgba(213, 163, 174, 0.1) 52%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+.nataniel-atalia-experience-root .na-cover-seal__img {
+  position: relative;
+  width: auto;
+  height: clamp(40px, 6.4vh, 58px);
+  object-fit: contain;
+  border-radius: 0 !important;
+  filter: drop-shadow(0 6px 18px rgba(12, 28, 44, 0.65));
+}
+
+/* Ajuste responsivo para que capa completa caiba sem corte em 320px */
+@media (max-height: 640px), (max-width: 360px) {
+  .nataniel-atalia-experience-root .na-cover-seal__img {
+    height: 34px;
+  }
+  .nataniel-atalia-experience-root .na-cover-seal {
+    margin-bottom: 2px;
+  }
+}
+
+/* Hero Segunda Capa: evitar dupla animação CSS ao delegar ao Framer Motion pós-entrada */
+@media (prefers-reduced-motion: no-preference) {
+  .nataniel-atalia-experience-root .hero.hero-intro .hero-intro__copy.na-hero-copy-stage {
+    animation: none !important;
+  }
+}
+
+/* Regra curatorial acima do versículo/mensagem */
+.nataniel-atalia-experience-root .na-curatorial-rule {
+  width: 84px;
+  height: 1px;
+  margin: 0 auto 18px;
+  transform-origin: center;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    #B89B70 35%,
+    #D5A3AE 65%,
+    transparent 100%
+  );
+}
+
+/* Partículas GPU Ultra-Leves (substitui <canvas> shadowBlur contínuo) */
+@keyframes na_silkMoteDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.85);
+  }
+  20% {
+    opacity: 0.42;
+  }
+  55% {
+    opacity: 0.55;
+    transform: translate3d(8px, -22px, 0) scale(1);
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-6px, -48px, 0) scale(0.8);
+  }
+}
+
+.nataniel-atalia-experience-root .na-ambient-mote {
+  position: absolute;
+  border-radius: 999px;
+  will-change: transform, opacity;
+  animation: na_silkMoteDrift 14s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.nataniel-atalia-experience-root .na-ambient-mote--gold {
+  background: rgba(184, 155, 112, 0.45);
+}
+
+.nataniel-atalia-experience-root .na-ambient-mote--rose {
+  background: rgba(213, 163, 174, 0.45);
+}
+
+/* Pulso sereno no botão de áudio quando activo */
+@keyframes na_audioPulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.52;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.nataniel-atalia-experience-root .na-audio-pulse-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 1px solid rgba(220, 198, 161, 0.65);
+  pointer-events: none;
+  animation: na_audioPulseRing 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Foco visível de alta-costura em todos os controlos interactivos V2 */
+.nataniel-atalia-experience-root button:focus-visible,
+.nataniel-atalia-experience-root a:focus-visible,
+.nataniel-atalia-experience-root input:focus-visible,
+.nataniel-atalia-experience-root select:focus-visible,
+.nataniel-atalia-experience-root textarea:focus-visible {
+  outline: 2px solid #B89B70;
+  outline-offset: 3px;
+}
+
+/* Garantia absoluta de acessibilidade para prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .nataniel-atalia-experience-root .na-ambient-motes,
+  .nataniel-atalia-experience-root .na-audio-pulse-ring,
+  .nataniel-atalia-experience-root .cover-cta__shimmer {
+    display: none !important;
+    animation: none !important;
+  }
+
+  .nataniel-atalia-experience-root .hero-intro__chev,
+  .nataniel-atalia-experience-root .hero-intro__chev--2 {
+    animation: none !important;
+  }
+}
+
+/* ================================================================
+   V2 PLAYWRIGHT STABILITY FIX
+   Os pseudo-elementos decorativos na_photoRaysRotate são infinitos
+   e bloqueiam scrollIntoViewIfNeeded do Playwright.
+   Pausa as animações decorativas sem qualquer impacto visual real.
+   ================================================================ */
+.nataniel-atalia-experience-root .photo-box::before,
+.nataniel-atalia-experience-root .upload-zone::before {
+  animation-play-state: paused;
+  will-change: transform;
 }

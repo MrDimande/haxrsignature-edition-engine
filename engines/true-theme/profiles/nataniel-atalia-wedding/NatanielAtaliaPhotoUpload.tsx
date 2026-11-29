@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
   Camera,
   UploadCloud,
@@ -10,6 +11,10 @@ import {
 } from "lucide-react";
 import { triggerCelebrationConfetti } from "./NatanielAtaliaAmbient";
 import { NATANIEL_ATALIA_STORAGE_KEYS } from "@lib/nataniel-atalia-wedding/event-details";
+import {
+  NATANIEL_ATALIA_VIEWPORT,
+  silkPassageVariants,
+} from "@lib/nataniel-atalia-wedding/motion";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_PHOTOS = 20;
@@ -115,10 +120,15 @@ export function NatanielAtaliaPhotoUpload() {
   };
 
   return (
-    <div
+    <motion.div
       className="panel photo-box photo-box--premium panel--fotos-layout"
       id="fotos"
       aria-labelledby="fotos-heading"
+      custom={0.14}
+      variants={silkPassageVariants}
+      initial="hidden"
+      whileInView="visible"
+      viewport={NATANIEL_ATALIA_VIEWPORT}
     >
       <div>
         <h3 id="fotos-heading" className="flex items-center gap-2">
@@ -204,18 +214,20 @@ export function NatanielAtaliaPhotoUpload() {
         )}
 
         {photos.length > 0 && (
-          <button
+          <motion.button
             type="button"
             className="submit upload-btn cursor-pointer w-full"
             onClick={handleConfirmUpload}
             disabled={isUploading}
+            whileHover={{ y: -1 }}
+            whileTap={{ scale: 0.985 }}
           >
             {isUploading
               ? "A processar..."
               : `Guardar ${photos.length} Fotografia(s)`}
-          </button>
+          </motion.button>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }

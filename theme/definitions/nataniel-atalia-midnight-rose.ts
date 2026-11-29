@@ -52,7 +52,7 @@ export const natanielAtaliaMidnightRoseTheme: TrueTheme = {
     intro: {
       headline: NATANIEL_ATALIA_COUPLE.fullNames,
       surname: "Mabessa & Cossa",
-      subline: "05 e 06 de Dezembro de 2026 · Xai-Xai & Maputo",
+      subline: "Sábado, 05 de Dezembro de 2026 · Xai-Xai",
     },
     story: {
       title: "Com Amor",
@@ -65,10 +65,10 @@ export const natanielAtaliaMidnightRoseTheme: TrueTheme = {
         "Midnight Blue, Dusty Rose, Champagne Gold e Warm Ivory.",
     },
     location: {
-      name: "Celebração em Dois Momentos",
-      address: "Xai-Xai & Maputo, Moçambique",
+      name: "Cerimónia de Casamento",
+      address: "Bairro de Marien Ngouabi, Xai-Xai, Moçambique",
       directions:
-        "Casamento no Sábado, 05 de Dezembro de 2026 às 11h00 no Bairro de Marien Ngouabi, Xai-Xai. Xiguiane no Domingo, 06 de Dezembro de 2026 às 11h00 no Bairro do Fomento Sial, Maputo.",
+        "Casamento no Sábado, 05 de Dezembro de 2026 às 11h00 no Bairro de Marien Ngouabi, Xai-Xai.",
       mapCoordinates: "-25.038901, 33.706685",
       externalMapUrl:
         "https://www.google.com/maps/search/?api=1&query=-25.038901,33.706685",

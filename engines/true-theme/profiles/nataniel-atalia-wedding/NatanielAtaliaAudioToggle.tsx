@@ -9,7 +9,9 @@ import React, {
   useImperativeHandle,
   useState,
 } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Play, Pause, VolumeX, Loader2 } from "lucide-react";
+import { LUXURY_EASE } from "@lib/nataniel-atalia-wedding/motion";
 import {
   getNatanielAtaliaAudioConfig,
   audioPlaybackReducer,
@@ -316,9 +318,11 @@ export const NatanielAtaliaAudioToggle = forwardRef<
       </audio>
 
       {showToggle && (
-        <button
+        <motion.button
           type="button"
           className={`audio-toggle cursor-pointer ${
+            isPlaying ? "audio-toggle--playing" : ""
+          } ${
             isError
               ? "audio-toggle--error border-[#B89B70]/45 text-[#F7F2EA] hover:border-[#D5A3AE]"
               : ""
@@ -335,7 +339,15 @@ export const NatanielAtaliaAudioToggle = forwardRef<
                   : "Tocar música"
           }
           aria-pressed={isPlaying}
+          initial={{ opacity: 0, scale: 0.85 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.55, delay: 0.65, ease: LUXURY_EASE }}
+          whileHover={{ scale: 1.06 }}
+          whileTap={{ scale: 0.94 }}
         >
+          {isPlaying && (
+            <span className="na-audio-pulse-ring" aria-hidden="true" />
+          )}
           {isError ? (
             <VolumeX
               className="audio-toggle__icon opacity-75"
@@ -366,18 +378,25 @@ export const NatanielAtaliaAudioToggle = forwardRef<
                   ? "Música a tocar"
                   : "Música pausada"}
           </span>
-        </button>
+        </motion.button>
       )}
 
-      {toastMessage && (
-        <div
-          className="audio-toast fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0C1C2C]/95 text-[#DCC6A1] text-xs tracking-wider uppercase backdrop-blur-md shadow-lg border border-[#B89B70]/35 transition-all duration-300 pointer-events-none select-none"
-          role="status"
-          aria-live="polite"
-        >
-          {toastMessage}
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            key="audio-toast"
+            className="audio-toast fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0C1C2C]/95 text-[#DCC6A1] text-xs tracking-wider uppercase backdrop-blur-md shadow-lg border border-[#B89B70]/35 pointer-events-none select-none"
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.35, ease: LUXURY_EASE }}
+          >
+            {toastMessage}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 });

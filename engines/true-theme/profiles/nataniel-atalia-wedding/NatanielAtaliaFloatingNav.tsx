@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { motion } from "framer-motion";
+import { LUXURY_EASE } from "@lib/nataniel-atalia-wedding/motion";
 
 interface NavItem {
   id: string;
@@ -210,8 +212,8 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "cerimonias",
-    label: "Cerimónias",
-    mobileLabel: "Agenda",
+    label: "Cerimónia",
+    mobileLabel: "Data",
     renderIcon: (props) => <HauteCoutureNavCeremonies {...props} />,
   },
   {
@@ -300,9 +302,12 @@ export function NatanielAtaliaFloatingNav() {
   if (!mounted || !pastHero) return null;
 
   return (
-    <aside
+    <motion.aside
       className="na-floating-dock-anchor fixed z-[85] pointer-events-none"
       aria-label="Menu de navegação rápida"
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.55, ease: LUXURY_EASE }}
     >
       <nav
         className="na-floating-dock-stage pointer-events-auto"
@@ -313,7 +318,7 @@ export function NatanielAtaliaFloatingNav() {
           {NAV_ITEMS.map((item) => {
             const isActive = activeSection === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
                 onClick={() => scrollTo(item.id)}
@@ -321,6 +326,7 @@ export function NatanielAtaliaFloatingNav() {
                 aria-label={`Navegar para ${item.label}`}
                 aria-current={isActive ? "true" : undefined}
                 title={item.label}
+                whileTap={{ scale: 0.94 }}
               >
                 <span className="na-floating-dock-item__icon-wrap">
                   {item.renderIcon({
@@ -328,9 +334,11 @@ export function NatanielAtaliaFloatingNav() {
                     active: isActive,
                   })}
                   {isActive && (
-                    <span
+                    <motion.span
+                      layoutId="na-dock-active-indicator"
                       className="na-floating-dock-item__indicator"
                       aria-hidden="true"
+                      transition={{ duration: 0.36, ease: LUXURY_EASE }}
                     />
                   )}
                 </span>
@@ -340,11 +348,11 @@ export function NatanielAtaliaFloatingNav() {
                 <span className="na-floating-dock-item__label na-floating-dock-item__label--mobile">
                   {item.mobileLabel}
                 </span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
       </nav>
-    </aside>
+    </motion.aside>
   );
 }
