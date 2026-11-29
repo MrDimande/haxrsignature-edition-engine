@@ -27,6 +27,9 @@ const INVITATION_FEATURES: Record<string, Omit<InvitationContext, "slug">> = {
   babyaylla: {
     giftsRegistryKey: "baby-aylla-couture",
   },
+  "atalianatanielswedding": {
+    giftsRegistryKey: "nataniel-atalia-midnight-rose",
+  },
 };
 
 export function resolveInvitationContext(rawSlug: string): InvitationContext | null {

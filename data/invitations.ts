@@ -492,6 +492,36 @@ export const INVITATIONS: Record<string, InvitationConfig> = {
       expectedRegistryKey: "baby-aylla-couture",
     },
   },
+  "atalianatanielswedding": {
+    slug: "atalianatanielswedding",
+    engine: "theme",
+    theme: "nataniel-atalia-midnight-rose",
+    experienceType: "ceremonial",
+    sourcePath: "/atalianatanielswedding",
+    legacyFolder: "nataniel-atalia",
+    status: "active",
+    metadata: {
+      title: "Atália & Nataniel | Midnight Blue & Dusty Rose · Convite de Casamento",
+      date: "2026-12-05",
+      time: "11h00",
+      location: "Xai-Xai & Maputo, Moçambique",
+      subtitle: "Em nome do amor que nos une e sob a bênção de Deus.",
+      description:
+        "Casamento de Atália Mabessa & Nataniel Cossa — Casamento em 05 de Dezembro de 2026 às 11h00 (Xai-Xai) e Xiguiane em 06 de Dezembro de 2026 às 11h00 (Bairro do Fomento Sial, Maputo).",
+      eventDate: "2026-12-05",
+      eventType: "Casamento",
+      dressCode: "Formal Elegante · Midnight Blue & Dusty Rose",
+      audio: "ambient-ceremony",
+      ogImage: "/images/nataniel-atalia/og-image.jpg",
+    },
+    admin: {
+      clientName: "Atália Mabessa & Nataniel Cossa",
+      eventTypeLabel: "Casamento",
+      adminEventName: "Edition · Casamento · Atália & Nataniel",
+      envVar: "EDITION_EVENT_NATANIEL_ATALIA_ID",
+      expectedRegistryKey: "nataniel-atalia-midnight-rose",
+    },
+  },
 };
 
 /** @deprecated Use INVITATIONS */

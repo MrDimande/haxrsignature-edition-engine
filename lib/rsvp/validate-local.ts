@@ -2,6 +2,8 @@ import { isFarewellRsvpDeadlinePassed, FAREWELL_EVENT } from "@lib/farewell/even
 import { resolveActiveRsvpSlug } from "@lib/rsvp/events";
 import { parseAttending } from "@lib/rsvp/parse-attending";
 import type { RsvpSubmission } from "@lib/rsvp/send-notification";
+import { NATANIEL_ATALIA_SLUG } from "@lib/nataniel-atalia-wedding/event-details";
+import { buildNatanielAtaliaTwoMomentNote } from "@lib/nataniel-atalia-wedding/rsvp-moments";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -109,6 +111,31 @@ export function validateLocalRsvpPayload(body: unknown, options: { now?: Date } 
     return validationError("Convite inválido ou indisponível.");
   }
 
+  return validateResolvedLocalRsvpPayload(record, resolvedSlug, options);
+}
+
+/**
+ * Valida o payload para um slug canónico já resolvido.
+ * O caminho público `validateLocalRsvpPayload` continua a exigir `status === "active"`,
+ * mantendo `atalianatanielswedding` fail-closed em estado `draft`.
+ */
+export function validateResolvedLocalRsvpPayload(
+  record: Record<string, unknown>,
+  resolvedSlug: string,
+  options: { now?: Date } = {}
+): LocalRsvpValidationResult {
+  const {
+    name,
+    attending,
+    guests,
+    email,
+    phone,
+    messageForBride,
+    size,
+    dressCodeConfirmed,
+    ceremonyMoment,
+  } = record;
+
   if (typeof name !== "string" || name.trim() === "") {
     return validationError("Por favor, introduza o seu nome.");
   }
@@ -134,8 +161,16 @@ export function validateLocalRsvpPayload(body: unknown, options: { now?: Date } 
     return validationError("O número de pessoas deve ser entre 1 e 10.");
   }
 
-  if ((resolvedSlug === "neidyejosewedding" || resolvedSlug === "babyaylla") && isAttending && parsedGuests > 2) {
-    return validationError("O convite permite no máximo 2 pessoas (o titular e 1 acompanhante).");
+  if (
+    (resolvedSlug === "neidyejosewedding" ||
+      resolvedSlug === "babyaylla" ||
+      resolvedSlug === NATANIEL_ATALIA_SLUG) &&
+    isAttending &&
+    parsedGuests > 2
+  ) {
+    return validationError(
+      "O convite permite no máximo 2 pessoas (o titular e 1 acompanhante)."
+    );
   }
 
   const normalizedEmail = normalizeEmail(email);
@@ -162,10 +197,25 @@ export function validateLocalRsvpPayload(body: unknown, options: { now?: Date } 
     );
   }
 
-  const normalizedMessage =
+  let normalizedMessage =
     typeof messageForBride === "string"
       ? messageForBride.trim().slice(0, RSVP_FIELD_LIMITS.message)
       : undefined;
+
+  if (resolvedSlug === NATANIEL_ATALIA_SLUG) {
+    const momentNote = buildNatanielAtaliaTwoMomentNote({
+      attending: isAttending,
+      requestedMoment: ceremonyMoment,
+      rawMessageForBride: messageForBride,
+      allowExistingDbFallback: false,
+      allowTrustedFormattedInput: false,
+    });
+    if (!momentNote.ok) {
+      return validationError(momentNote.error);
+    }
+    normalizedMessage = momentNote.messageForBride;
+  }
+
   const normalizedSize =
     typeof size === "string"
       ? size.trim().slice(0, RSVP_FIELD_LIMITS.size)

@@ -32,7 +32,8 @@ export type RenderProfile =
   | "queen-kailane-luz-da-graca"
   | "neidy-jose-o-vinculo-perfeito"
   | "alexandrina-kenneth-wedding"
-  | "baby-aylla-couture";
+  | "baby-aylla-couture"
+  | "nataniel-atalia-wedding";
 
 export type AudioExperienceType = "ambient" | "piano" | "ritual" | "silent";
 

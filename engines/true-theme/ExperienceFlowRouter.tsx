@@ -57,5 +57,10 @@ export function ExperienceFlowRouter() {
     return null;
   }
 
+  /* Gate próprio NatanielAtaliaCoverGate — evita o StandardExperienceFlow */
+  if (theme.renderProfile === "nataniel-atalia-wedding") {
+    return null;
+  }
+
   return <StandardExperienceFlow />;
 }

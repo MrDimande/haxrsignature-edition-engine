@@ -9,6 +9,13 @@ import {
   normalizeRsvpPhone,
 } from "@lib/rsvp/normalize";
 import type { RsvpSubmission } from "@lib/rsvp/send-notification";
+import { NATANIEL_ATALIA_SLUG } from "@lib/nataniel-atalia-wedding/event-details";
+import {
+  buildNatanielAtaliaTwoMomentNote,
+  extractNatanielAtaliaMomentFromNotes,
+  extractNatanielAtaliaPersonalMessageFromNotes,
+  stripExistingMomentMarkers,
+} from "@lib/nataniel-atalia-wedding/rsvp-moments";
 
 export type EditionRsvpPersistResult =
   | {
@@ -116,7 +123,7 @@ export async function persistEditionRsvp(
     try {
       const pool = getNeonPool();
       const { rows: existingGuests } = await pool.query(
-        `SELECT name_normalized, email, phone
+        `SELECT name_normalized, email, phone, guest_notes
          FROM guests
          WHERE event_id = $1
            AND guest_source = 'edition_rsvp'
@@ -126,10 +133,55 @@ export async function persistEditionRsvp(
         [binding.eventId]
       );
 
+      const candidates = (existingGuests ?? []) as Array<
+        ExistingEditionGuestIdentity & { guest_notes?: string | null }
+      >;
       const identityKey = resolveExistingRsvpIdentityKey(
-        (existingGuests ?? []) as ExistingEditionGuestIdentity[],
+        candidates,
         submission
       );
+
+      let finalMessageForBride = submission.messageForBride?.trim() ?? "";
+      if (binding.slug === NATANIEL_ATALIA_SLUG) {
+        const matchedRow = candidates.find(
+          (c) => c.name_normalized === identityKey
+        );
+        const existingMoment = extractNatanielAtaliaMomentFromNotes(
+          matchedRow?.guest_notes
+        );
+        const existingPersonal = extractNatanielAtaliaPersonalMessageFromNotes(
+          matchedRow?.guest_notes
+        );
+        const incomingMoment =
+          extractNatanielAtaliaMomentFromNotes(finalMessageForBride);
+        const incomingPersonal =
+          stripExistingMomentMarkers(finalMessageForBride);
+
+        if (incomingMoment && !incomingPersonal && existingPersonal) {
+          const rebuiltWithOldPersonal = buildNatanielAtaliaTwoMomentNote({
+            attending,
+            requestedMoment: incomingMoment,
+            rawMessageForBride: existingPersonal,
+            allowExistingDbFallback: true,
+            allowTrustedFormattedInput: true,
+          });
+          if (rebuiltWithOldPersonal.ok) {
+            finalMessageForBride = rebuiltWithOldPersonal.messageForBride;
+          }
+        } else if (existingMoment && !incomingMoment) {
+          const rebuilt = buildNatanielAtaliaTwoMomentNote({
+            attending,
+            requestedMoment: attending ? existingMoment : "declined",
+            rawMessageForBride: incomingPersonal || existingPersonal,
+            existingGuestNotes: matchedRow?.guest_notes,
+            allowExistingDbFallback: true,
+            allowTrustedFormattedInput: true,
+          });
+          if (rebuilt.ok) {
+            finalMessageForBride = rebuilt.messageForBride;
+          }
+        }
+      }
 
       const { rows } = await pool.query(
         `SELECT public.submit_edition_rsvp($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) AS result`,
@@ -142,7 +194,7 @@ export async function persistEditionRsvp(
           binding.slug,
           emailNormalized,
           phoneNormalized,
-          submission.messageForBride?.trim() ?? "",
+          finalMessageForBride,
           submission.size?.trim() ?? "",
           submission.dressCodeConfirmed ?? null,
         ]

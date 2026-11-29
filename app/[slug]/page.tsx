@@ -14,6 +14,11 @@ import {
   getEditionSiteUrl,
 } from "@lib/brand/authorship";
 import { resolveSlug } from "@lib/engine";
+import {
+  canAccessDraftInvitation,
+  getDraftMetadataPolicy,
+} from "@lib/security/draft-access";
+import { DraftPreviewTokenScrubber } from "../../components/security/DraftPreviewTokenScrubber";
 
 interface InvitationPageProps {
   params: Promise<{ slug: string }>;
@@ -40,14 +45,22 @@ export async function generateMetadata({
   const { slug } = await params;
   const canonicalSlug = resolveSlug(slug);
   const invitation = canonicalSlug ? getInvitation(canonicalSlug) : null;
-  const isDev = process.env.NODE_ENV !== "production";
   const sp = searchParams ? await searchParams : undefined;
-  const allowDraft = isDev || sp?.preview === "1";
+  const previewToken =
+    typeof sp?.previewToken === "string" ? sp.previewToken : undefined;
+  const draftAccess = invitation
+    ? canAccessDraftInvitation({
+        status: invitation.status,
+        slug: invitation.slug,
+        previewToken,
+      })
+    : null;
 
-  if (!invitation || (invitation.status !== "active" && !allowDraft)) {
+  if (!invitation || !draftAccess?.allowed) {
     return {
       title: "Convite não encontrado",
-      robots: { index: false, follow: false },
+      robots: { index: false, follow: false, nocache: true },
+      referrer: "no-referrer",
     };
   }
 
@@ -61,10 +74,7 @@ export async function generateMetadata({
 
   return {
     ...base,
-    robots:
-      invitation.status === "active"
-        ? (base.robots ?? { index: false, follow: false })
-        : { index: false, follow: false },
+    ...getDraftMetadataPolicy(invitation.status, base.robots),
     openGraph: {
       ...base.openGraph,
       images: [
@@ -121,10 +131,17 @@ export default async function InvitationPage({
 
   const invitation = getInvitation(canonicalSlug);
   const sp = searchParams ? await searchParams : undefined;
-  const isDev = process.env.NODE_ENV !== "production";
-  const allowDraft = isDev || sp?.preview === "1";
+  const previewToken =
+    typeof sp?.previewToken === "string" ? sp.previewToken : undefined;
+  const draftAccess = invitation
+    ? canAccessDraftInvitation({
+        status: invitation.status,
+        slug: invitation.slug,
+        previewToken,
+      })
+    : null;
 
-  if (!invitation || (invitation.status !== "active" && !allowDraft)) {
+  if (!invitation || !draftAccess?.allowed) {
     notFound();
   }
 
@@ -133,6 +150,7 @@ export default async function InvitationPage({
 
   return (
     <>
+      {invitation.status !== "active" ? <DraftPreviewTokenScrubber /> : null}
       <HaxrAuthorshipMeta
         pageName={invitation.metadata.title}
         pageUrl={`${getEditionSiteUrl()}/${canonicalSlug}`}

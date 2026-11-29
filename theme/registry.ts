@@ -11,6 +11,7 @@ import { queenKailaneLuzDaGracaTheme } from "./definitions/queen-kailane-luz-da-
 import { neidyJoseVinculoTrueTheme } from "./definitions/neidy-jose-vinculo";
 import { alexandrinaKennethGoldTheme } from "./definitions/alexandrina-kenneth-gold";
 import { babyAyllaCoutureTheme } from "./definitions/baby-aylla-couture";
+import { natanielAtaliaMidnightRoseTheme } from "./definitions/nataniel-atalia-midnight-rose";
 import type { TrueTheme } from "./true-types";
 import type { RegistryThemeKey } from "./registry-types";
 
@@ -31,6 +32,7 @@ export const ThemeRegistry: Record<RegistryThemeKey, TrueTheme> = {
   "neidy-jose-vinculo": neidyJoseVinculoTrueTheme,
   "alexandrina-kenneth-gold": alexandrinaKennethGoldTheme,
   "baby-aylla-couture": babyAyllaCoutureTheme,
+  "nataniel-atalia-midnight-rose": natanielAtaliaMidnightRoseTheme,
 };
 
 export type { RegistryThemeKey };

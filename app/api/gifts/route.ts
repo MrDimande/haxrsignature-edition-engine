@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { getPublicGifts } from "@lib/gifts";
 import { getAlexandrinaKennethPublicGifts } from "@lib/alexandrina-kenneth-wedding/gifts/inventory";
+import {
+  getNatanielAtaliaPublicGifts,
+  isNatanielAtaliaDraftLocked,
+  isNatanielAtaliaGiftReservationsOpen,
+  isNatanielAtaliaProductionRuntime,
+} from "@lib/nataniel-atalia-wedding/gifts/inventory";
+import { NATANIEL_ATALIA_GIFT_CATEGORIES } from "@data/gifts/nataniel-atalia";
+import { NATANIEL_ATALIA_REGISTRY_KEY } from "@lib/nataniel-atalia-wedding/event-details";
 import { AYLLA_GIFTS_CONFIG } from "@lib/aylla/gifts/config";
 import { AYLLA_GIFT_CATEGORIES, getBabyAyllaPublicGiftCatalog } from "@data/gifts/baby-aylla";
 import { resolveInvitationContext } from "@lib/context-resolver";
@@ -33,6 +41,67 @@ export async function GET(request: Request) {
           },
         }
       );
+    }
+
+    if (
+      context?.giftsRegistryKey === NATANIEL_ATALIA_REGISTRY_KEY ||
+      rawSlug === "atalianatanielswedding"
+    ) {
+      if (isNatanielAtaliaDraftLocked() && isNatanielAtaliaProductionRuntime()) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "GIFT_REGISTRY_CLOSED",
+            error:
+              "A lista de presentes de Atália & Nataniel encontra-se em modo de revisão (draft).",
+          },
+          {
+            status: 403,
+            headers: {
+              "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+            },
+          }
+        );
+      }
+      try {
+        const gifts = await getNatanielAtaliaPublicGifts();
+        return NextResponse.json(
+          {
+            success: true,
+            registry: {
+              key: NATANIEL_ATALIA_REGISTRY_KEY,
+              enabled: true,
+              reservationsEnabled:
+                !isNatanielAtaliaDraftLocked() &&
+                isNatanielAtaliaGiftReservationsOpen(),
+            },
+            categories: NATANIEL_ATALIA_GIFT_CATEGORIES,
+            gifts,
+          },
+          {
+            status: 200,
+            headers: {
+              "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+            },
+          }
+        );
+      } catch (naError) {
+        console.error("[Atália & Nataniel Gifts] Fail-closed: Registry unavailable:", naError);
+        return NextResponse.json(
+          {
+            success: false,
+            code: "GIFT_REGISTRY_UNAVAILABLE",
+            error:
+              "A lista de presentes está temporariamente indisponível. Por favor, tente novamente dentro de instantes.",
+          },
+          {
+            status: 503,
+            headers: {
+              "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+            },
+          }
+        );
+      }
     }
 
     if (
