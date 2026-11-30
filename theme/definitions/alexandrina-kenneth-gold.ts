@@ -23,8 +23,8 @@ export const alexandrinaKennethGoldTheme: TrueTheme = {
     credit: {
       title: "If I Got Jesus",
       artist: "Ben Fuller",
-      rightsHolder: "Ben Fuller / Ben Fuller Music",
-      disclaimer: "Faixa sonora oficial aprovada para o casamento de Alexandrina Mitilane e Kenneth Novele.",
+      rightsHolder: "Respectivos titulares dos direitos (a confirmar documentalmente)",
+      disclaimer: "Faixa escolhida pelo casal Alexandrina Mitilane e Kenneth Novele; direitos reservados aos respectivos titulares.",
     },
   },
   colors: {

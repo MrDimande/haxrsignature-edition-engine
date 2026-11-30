@@ -4,7 +4,7 @@
  * OFFICIAL TRACK SPECIFICATION:
  * - Title: "If I Got Jesus"
  * - Artist: "Ben Fuller"
- * - Recording: Ben Fuller Music (provided master, 48 kHz stereo MP3, 320 kbps)
+ * - Source file: provided by organization (48 kHz stereo MP3, 320 kbps); rights-holder authorization pending documentary confirmation
  *
  * AVAILABILITY & LIFECYCLE CONTRACT:
  * - `disabled`: Audio can be intentionally disabled by future configuration.

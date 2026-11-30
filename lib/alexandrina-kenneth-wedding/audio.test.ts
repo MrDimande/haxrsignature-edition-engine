@@ -169,7 +169,15 @@ describe("Alexandrina & Kenneth — Audio Availability & State Machine Contract"
     assert.equal(alexandrinaKennethGoldTheme.audio.audioStartMode, "explicit-user-choice");
     assert.equal(alexandrinaKennethGoldTheme.audio.credit?.title, "If I Got Jesus");
     assert.equal(alexandrinaKennethGoldTheme.audio.credit?.artist, "Ben Fuller");
-    assert.equal(alexandrinaKennethGoldTheme.audio.credit?.rightsHolder, "Ben Fuller / Ben Fuller Music");
+    assert.equal(
+      alexandrinaKennethGoldTheme.audio.credit?.rightsHolder,
+      "Respectivos titulares dos direitos (a confirmar documentalmente)"
+    );
+    assert.equal(
+      /ben fuller/i.test(alexandrinaKennethGoldTheme.audio.credit?.rightsHolder ?? ""),
+      false,
+      "rightsHolder must not attribute ownership to Ben Fuller / Ben Fuller Music without documentary confirmation"
+    );
   });
 
   // 13. Physical local master file cryptographic integrity verification
