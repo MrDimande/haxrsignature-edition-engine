@@ -1,10 +1,10 @@
 /**
  * Alexandrina & Kenneth — Audio State Machine and Configuration
  *
- * COMMERCIAL TRACK SPECIFICATION:
- * - Title: "Say You Won't Let Go"
- * - Artist: "James Arthur"
- * - Rights Owner / Publishing: Sony Music Entertainment / Sony Music Publishing
+ * OFFICIAL TRACK SPECIFICATION:
+ * - Title: "If I Got Jesus"
+ * - Artist: "Ben Fuller"
+ * - Source file: provided by organization (48 kHz stereo MP3, 320 kbps); rights-holder authorization pending documentary confirmation
  *
  * AVAILABILITY & LIFECYCLE CONTRACT:
  * - `disabled`: Audio can be intentionally disabled by future configuration.
@@ -95,17 +95,12 @@ export interface AlexandrinaKennethAudioConfig {
 }
 
 export function getAlexandrinaKennethAudioConfig(): AlexandrinaKennethAudioConfig {
-  const rawUrl =
-    typeof process !== "undefined" && process.env.NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_URL
-      ? process.env.NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_URL.trim()
-      : "";
-  const customUrl = rawUrl.length > 0 ? rawUrl : null;
-
-  // Owner-approved production asset, served using the existing Next.js /public/audio pattern.
-  // NEXT_PUBLIC_* override remains optional for controlled testing; never required in production.
+  // Exclusive canonical static master for Alexandrina & Kenneth ("If I Got Jesus" — Ben Fuller).
+  // Legacy NEXT_PUBLIC_ALEXANDRINA_KENNETH_AUDIO_URL overrides are intentionally ignored so stale
+  // environment configurations from the replaced track can never substitute the official recording.
   const commercialLicenseConfirmed = true;
-  const staticDefault = "/audio/alexandrina-kenneth/say-you-wont-let-go.mp3";
-  const authorizedSrc = customUrl || staticDefault;
+  const staticDefault = "/audio/alexandrina-kenneth/ben-fuller-if-i-got-jesus.mp3";
+  const authorizedSrc = staticDefault;
   const hasConfiguredOrigin = true;
 
   // Technical availability requires BOTH organizational intent AND a configured source
@@ -118,14 +113,14 @@ export function getAlexandrinaKennethAudioConfig(): AlexandrinaKennethAudioConfi
     : "unauthorized_commercial";
 
   return {
-    title: "Say You Won't Let Go",
-    artist: "James Arthur",
+    title: "If I Got Jesus",
+    artist: "Ben Fuller",
     commercialLicenseConfirmed,
     hasConfiguredOrigin,
     authorizedSrc,
-    placeholderSrc: "/audio/alexandrina-kenneth/say-you-wont-let-go-placeholder.mp3",
+    placeholderSrc: staticDefault,
     ambientFallbackSrc: "/audio/bg-music-web.mp3",
-    customTrackUrl: customUrl,
+    customTrackUrl: null,
     targetVolume: 0.35,
     fadeInDurationMs: 3000,
     fadeOutDurationMs: 600,

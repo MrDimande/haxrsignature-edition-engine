@@ -18,13 +18,13 @@ export const alexandrinaKennethGoldTheme: TrueTheme = {
     type: "ambient",
     fadeIn: 1.2,
     volume: 0.35,
-    src: "/audio/alexandrina-kenneth/say-you-wont-let-go-placeholder.mp3",
+    src: "/audio/alexandrina-kenneth/ben-fuller-if-i-got-jesus.mp3",
     audioStartMode: "explicit-user-choice",
     credit: {
-      title: "Say You Won't Let Go",
-      artist: "James Arthur",
-      rightsHolder: "James Arthur / Sony Music Entertainment",
-      disclaimer: "Faixa sonora oficial aprovada para o casamento de Alexandrina Mitilane e Kenneth Novele.",
+      title: "If I Got Jesus",
+      artist: "Ben Fuller",
+      rightsHolder: "Respectivos titulares dos direitos (a confirmar documentalmente)",
+      disclaimer: "Faixa escolhida pelo casal Alexandrina Mitilane e Kenneth Novele; direitos reservados aos respectivos titulares.",
     },
   },
   colors: {
