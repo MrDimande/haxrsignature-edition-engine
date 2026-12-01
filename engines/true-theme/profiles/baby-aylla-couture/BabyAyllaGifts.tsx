@@ -47,18 +47,22 @@ type StagingTestItem = {
   id: string;
   name: string;
   description: string;
-  category: (typeof BABY_AYLLA_EDITORIAL_CATEGORIES)[number]["id"];
+  category: string;
   priority: "high" | "standard";
   syntheticStaging: true;
   availability: AvailabilityItem;
 };
 
+type EditorialCategory = { id: string; title: string; lead: string };
+
 type DisplayGiftItem = {
   id: string;
   name: string;
   description: string;
-  category: (typeof BABY_AYLLA_EDITORIAL_CATEGORIES)[number]["id"];
+  category: string;
   priority: "high" | "standard";
+  imageUrl?: string | null;
+  imageAlt?: string;
   syntheticStaging?: boolean;
   availability?: AvailabilityItem;
 };
@@ -71,6 +75,9 @@ type CatalogPayload = {
     email: boolean;
     phone: boolean;
   };
+  editorialUnavailable?: boolean;
+  categories?: EditorialCategory[];
+  editorialItems?: DisplayGiftItem[];
   inventoryItems: AvailabilityItem[];
   stagingTestItems: StagingTestItem[];
   myReservations: MyReservation[];
@@ -112,10 +119,12 @@ function applyLocalAvailabilityReserve(item: AvailabilityItem, qty: number): Ava
 }
 
 export function BabyAyllaGifts() {
-  const [selectedCategory, setSelectedCategory] = useState(
+  const [selectedCategory, setSelectedCategory] = useState<string>(
     BABY_AYLLA_EDITORIAL_CATEGORIES[0].id
   );
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [categories, setCategories] = useState<readonly EditorialCategory[]>(BABY_AYLLA_EDITORIAL_CATEGORIES);
+  const [editorialItems, setEditorialItems] = useState<readonly DisplayGiftItem[]>(INITIAL_EDITORIAL_ITEMS);
 
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -164,7 +173,14 @@ export function BabyAyllaGifts() {
 
       const data = (await response.json()) as CatalogPayload;
 
-      setRegistryEnabled(Boolean(data.registryEnabled));
+      setRegistryEnabled(response.ok && data.success && Boolean(data.registryEnabled));
+      if (response.ok && data.success && data.categories && data.editorialItems) {
+        setCategories(data.categories);
+        setEditorialItems(data.editorialItems);
+      } else if (data.editorialUnavailable) {
+        setCategories([]);
+        setEditorialItems([]);
+      }
       if (data.otpChannels) {
         setOtpChannels({
           email: Boolean(data.otpChannels.email),
@@ -220,7 +236,7 @@ export function BabyAyllaGifts() {
   }, [inventoryItems]);
 
   const allDisplayItems = useMemo<DisplayGiftItem[]>(() => {
-    const editorialMapped: DisplayGiftItem[] = INITIAL_EDITORIAL_ITEMS.map((item) => ({
+    const editorialMapped: DisplayGiftItem[] = editorialItems.map((item) => ({
       ...item,
       availability: inventoryById.get(item.id),
     }));
@@ -234,7 +250,7 @@ export function BabyAyllaGifts() {
       availability: item.availability,
     }));
     return [...stagingMapped, ...editorialMapped];
-  }, [inventoryById, stagingTestItems]);
+  }, [editorialItems, inventoryById, stagingTestItems]);
 
   const giftTitleById = useMemo(() => {
     const map = new Map<string, string>();
@@ -263,8 +279,8 @@ export function BabyAyllaGifts() {
   );
 
   const selectedCategoryMeta =
-    BABY_AYLLA_EDITORIAL_CATEGORIES.find((category) => category.id === selectedCategory) ??
-    BABY_AYLLA_EDITORIAL_CATEGORIES[0];
+    categories.find((category) => category.id === selectedCategory) ?? categories[0] ??
+    { id: "empty", title: "Pequenos Mimos", lead: "O catálogo está em preparação." };
 
   const categoryItems = useMemo(() => {
     const items = allDisplayItems.filter((item) => item.category === selectedCategoryMeta.id);
@@ -752,7 +768,7 @@ export function BabyAyllaGifts() {
           role="tablist"
           aria-label="Categorias de presentes"
         >
-          {BABY_AYLLA_EDITORIAL_CATEGORIES.map((category) => {
+          {categories.map((category) => {
             const count = allDisplayItems.filter((item) => item.category === category.id).length;
             const isSelected = selectedCategoryMeta.id === category.id;
             return (
@@ -857,6 +873,11 @@ export function BabyAyllaGifts() {
                         )}
                       </div>
 
+                      {gift.imageUrl?.startsWith("https://") && (
+                        // R2 signs only the image approved for this published gift.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className={ui.giftPhoto} src={gift.imageUrl} alt={gift.imageAlt ?? ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                      )}
                       <h3 className={`aylla-font-serif ${ui.cardTitle}`} style={{ marginTop: 12 }}>
                         {gift.name}
                       </h3>
