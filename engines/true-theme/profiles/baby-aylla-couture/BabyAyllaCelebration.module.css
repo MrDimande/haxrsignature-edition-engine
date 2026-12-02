@@ -296,3 +296,29 @@
 .musicCredit p { margin: 5px 0; font-size: 11px; line-height: 1.8; }
 .musicCredit .musicTitle { margin-top: 8px; font-size: 19px; }
 .farewell { padding-bottom: 84px; }
+
+.giftTabCount { margin-inline-start: .25rem; font-variant-numeric: tabular-nums; }
+.giftTabActive { box-shadow: inset 0 -2px #a16d60; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .giftDisclosureChevron { transition: transform 220ms ease-out; }
+  .giftDisclosure[open] .giftDisclosureBow { animation: giftBowRelax 360ms cubic-bezier(.2, .7, .3, 1) both; }
+  .giftDisclosure[open] .giftDisclosureContent { animation: giftListEnter 220ms ease-out both; }
+}
+
+@keyframes giftBowRelax {
+  from { rotate: 0deg; scale: 1; }
+  to { rotate: -5deg; scale: .94; }
+}
+
+@keyframes giftListEnter {
+  from { transform: translateY(6px); }
+  to { transform: translateY(0); }
+}
+
+@media (max-width: 600px) {
+  .giftTabs { justify-content: flex-start; }
+  .giftTab, .giftTabActive { min-height: 44px; font-size: 12px; }
+}
+
+.giftSizeNote { color: #76584d; font-size: .75em; white-space: nowrap; }

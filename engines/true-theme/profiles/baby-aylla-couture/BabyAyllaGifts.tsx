@@ -22,7 +22,6 @@ import {
 import { humanizeAyllaError } from "@lib/aylla/gifts/error-copy";
 import { resolveBabyAyllaGiftPresentation } from "@lib/aylla/gifts/presentation";
 import { CoutureBowIcon } from "./BabyAyllaCoutureIcons";
-import { CoutureReveal } from "./BabyAyllaCouture";
 import styles from "./BabyAyllaCelebration.module.css";
 import ui from "./BabyAyllaGifts.module.css";
 
@@ -155,6 +154,7 @@ export function BabyAyllaGifts() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const dialogHeadingId = useId();
+  const myMimosRef = useRef<HTMLHeadingElement>(null);
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
   const catalogRequested = useRef(false);
 
@@ -285,9 +285,9 @@ export function BabyAyllaGifts() {
     const items = allDisplayItems.filter((item) => item.category === selectedCategoryMeta.id);
     if (!onlyAvailable) return items;
     return items.filter(
-      (item) => Boolean(item.availability?.reservable) || reservedByMeItemIds.has(item.id)
+      (item) => Boolean(item.availability?.reservable)
     );
-  }, [allDisplayItems, onlyAvailable, reservedByMeItemIds, selectedCategoryMeta.id]);
+  }, [allDisplayItems, onlyAvailable, selectedCategoryMeta.id]);
 
   function openVerifyDialog(reason?: string, pendingGift?: DisplayGiftItem) {
     setModalError(null);
@@ -619,7 +619,7 @@ export function BabyAyllaGifts() {
           <span className={styles.giftDisclosureClose}>Recolher a lista</span>
           <ChevronDown className={styles.giftDisclosureChevron} size={15} aria-hidden="true" />
         </summary>
-      <CoutureReveal className={`${styles.giftAtelier} ${ui.atelierWide}`}>
+      <div className={`${styles.giftAtelier} ${ui.atelierWide} ${styles.giftDisclosureContent}`}>
         <p className={styles.giftOverline}>HAXR GIFT REGISTRY™ · ÉDITION ROSE</p>
 
         {catalogError && (
@@ -717,7 +717,7 @@ export function BabyAyllaGifts() {
         {registryEnabled && guest && activeGuestReservations.length > 0 && (
           <div className={ui.myMimosPanel} aria-label="As suas reservas confirmadas">
             <div className={ui.myMimosHeader}>
-              <h3 className={`aylla-font-serif ${ui.myMimosTitle}`}>Os Meus Mimos</h3>
+              <h3 ref={myMimosRef} tabIndex={-1} className={`aylla-font-serif ${ui.myMimosTitle}`}>Os meus mimos</h3>
               <span className={ui.cardTag}>
                 <CheckCircle2 size={14} aria-hidden="true" />
                 {activeGuestReservations.length}{" "}
@@ -794,6 +794,23 @@ export function BabyAyllaGifts() {
 
         {!loadingCatalog && (
         <>
+        {registryEnabled && anyReservableItemExists && (
+          <div className={ui.filterRow}>
+            <span className={ui.guestSubcopy}>
+              {categoryItems.length} {categoryItems.length === 1 ? "mimo nesta categoria" : "mimos nesta categoria"}
+            </span>
+            <button
+              type="button"
+              aria-pressed={onlyAvailable}
+              className={`${ui.filterChip} ${onlyAvailable ? ui.filterChipActive : ""}`}
+              onClick={() => setOnlyAvailable((prev) => !prev)}
+            >
+              <Gift size={14} aria-hidden="true" />
+              Só disponíveis
+            </button>
+          </div>
+        )}
+
         <div
           className={styles.giftTabs}
           role="tablist"
@@ -813,7 +830,7 @@ export function BabyAyllaGifts() {
                 className={isSelected ? styles.giftTabActive : styles.giftTab}
                 onClick={() => setSelectedCategory(category.id)}
               >
-                {category.title} ({String(count).padStart(2, "0")})
+                {category.title} <span className={styles.giftTabCount}>{count}</span>
               </button>
             );
           })}
@@ -831,26 +848,13 @@ export function BabyAyllaGifts() {
           </p>
           <p className={styles.giftCategoryLead}>{selectedCategoryMeta.lead}</p>
 
-          {registryEnabled && anyReservableItemExists && (
-            <div className={ui.filterRow}>
-              <span className={ui.guestSubcopy}>
-                Mostrando {categoryItems.length} sugestões nesta selecção
-              </span>
-              <button
-                type="button"
-                aria-pressed={onlyAvailable}
-                className={`${ui.filterChip} ${onlyAvailable ? ui.filterChipActive : ""}`}
-                onClick={() => setOnlyAvailable((prev) => !prev)}
-              >
-                <Gift size={14} aria-hidden="true" />
-                {onlyAvailable ? "Mostrar todos os mimos" : "Ver disponíveis para reserva"}
-              </button>
-            </div>
-          )}
-
+            {onlyAvailable && categoryItems.length === 0 && (
+              <p className={styles.giftCategoryLead} role="status">Não há mimos disponíveis nesta categoria.</p>
+            )}
             <div className={ui.grid}>
               {categoryItems.map((gift) => {
                 const avail = gift.availability;
+                const sizeNote = gift.description.match(/\b(?:Size 3|12 meses)\b/i)?.[0];
                 const isMine = reservedByMeItemIds.has(gift.id);
                 const isReservable = Boolean(registryEnabled && avail?.reservable);
                 const isDepleted = Boolean(
@@ -904,6 +908,7 @@ export function BabyAyllaGifts() {
                       )}
                       <h3 className={`aylla-font-serif ${ui.cardTitle}`} style={{ marginTop: 12 }}>
                         {gift.name}
+                        {sizeNote && <span className={styles.giftSizeNote}> · {sizeNote}</span>}
                       </h3>
                       <p className={ui.cardDesc} style={{ marginTop: 8 }}>
                         {gift.description}
@@ -922,7 +927,7 @@ export function BabyAyllaGifts() {
                         </button>
                       ) : isDepleted ? (
                         <p className={ui.cardEditorialNote}>
-                          Todos os mimos desta edição já receberam carinho.
+                          Todas as unidades deste mimo já foram reservadas.
                         </p>
                       ) : null}
                     </div>
@@ -939,7 +944,7 @@ export function BabyAyllaGifts() {
             As reservas ficam protegidas pelo seu convite confirmado, sem pagamentos na plataforma.
           </p>
         )}
-      </CoutureReveal>
+      </div>
       </details>
 
       {modalState.kind !== "closed" && (
@@ -1113,7 +1118,7 @@ export function BabyAyllaGifts() {
                     disabled={modalBusy}
                     onClick={() => void handleConfirmReservation()}
                   >
-                    {modalBusy ? "A confirmar reserva..." : "Confirmar minha reserva"}
+                    {modalBusy ? "A confirmar reserva..." : "Confirmar reserva"}
                   </button>
                   <button
                     type="button"
@@ -1132,10 +1137,10 @@ export function BabyAyllaGifts() {
                 <CoutureBowIcon size={30} className="mx-auto mb-3 text-[#C5A17F]" />
                 <p className={ui.modalOverline}>RESERVADO COM CARINHO</p>
                 <h3 id={dialogHeadingId} className={`aylla-font-serif ${ui.modalTitle}`}>
-                  Obrigado pelo seu gesto
+                  O seu mimo ficou reservado
                 </h3>
                 <p className={ui.modalBodyCopy}>
-                  O mimo <strong>{modalState.giftName}</strong> ({modalState.quantity} unidade) foi associado ao seu convite para celebrar a Baby Aylla.
+                  O mimo <strong>{modalState.giftName}</strong> ({modalState.quantity} {modalState.quantity === 1 ? "unidade" : "unidades"}) foi associado ao seu convite para celebrar a Baby Aylla.
                 </p>
                 <div className={ui.modalActions}>
                   <button
@@ -1144,7 +1149,17 @@ export function BabyAyllaGifts() {
                     onClick={() => setModalState({ kind: "closed" })}
                   >
                     <CheckCircle2 size={15} aria-hidden="true" />
-                    Concluir
+                    Continuar a explorar
+                  </button>
+                  <button
+                    type="button"
+                    className={ui.secondaryButton}
+                    onClick={() => {
+                      setModalState({ kind: "closed" });
+                      requestAnimationFrame(() => myMimosRef.current?.focus());
+                    }}
+                  >
+                    Ver os meus mimos
                   </button>
                 </div>
               </div>
