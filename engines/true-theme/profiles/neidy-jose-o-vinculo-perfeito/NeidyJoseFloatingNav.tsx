@@ -13,8 +13,10 @@ import {
   Link2,
   Users,
   Feather,
+  Camera,
   ChevronUp,
 } from "lucide-react";
+import { getInvitation } from "@data/invitations";
 import { NEIDY_JOSE_CONSTANTS } from "@lib/neidy-jose/constants";
 
 interface NeidyJoseFloatingNavProps {
@@ -88,6 +90,7 @@ export function NeidyJoseFloatingNav({
       "celebration",
       "rsvp",
       "blessings",
+      "memorias",
     ];
 
     const handleScroll = () => {
@@ -121,6 +124,10 @@ export function NeidyJoseFloatingNav({
     }
   };
 
+  const memoriesEnabled = Boolean(
+    getInvitation("neidyejosewedding")?.features?.memories?.enabled
+  );
+
   const navItems = [
     { id: "hero", label: "Início", icon: Heart },
     { id: "our-thread", label: "O Fio", icon: Link2 },
@@ -130,6 +137,7 @@ export function NeidyJoseFloatingNav({
     { id: "celebration", label: "Celebração", icon: MapPin },
     { id: "rsvp", label: "RSVP", icon: CheckCircle2 },
     { id: "blessings", label: "Desejos", icon: Feather },
+    ...(memoriesEnabled ? [{ id: "memorias", label: "Memórias", icon: Camera }] : []),
   ];
 
   const activeLabel =

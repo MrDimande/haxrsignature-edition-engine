@@ -14,6 +14,7 @@ import { NeidyJoseTheWeddingDay } from "./NeidyJoseTheWeddingDay";
 import { NeidyJoseCelebration } from "./NeidyJoseCelebration";
 import { NeidyJoseRsvp } from "./NeidyJoseRsvp";
 import { NeidyJoseBlessings } from "./NeidyJoseBlessings";
+import { NeidyJoseMemoriesSection } from "./NeidyJoseMemoriesSection";
 import { NeidyJoseClosing } from "./NeidyJoseClosing";
 import "./neidy-jose.css";
 
@@ -151,6 +152,7 @@ export function NeidyJoseExperience() {
           <NeidyJoseCelebration prefersReducedMotion={prefersReducedMotion} />
           <NeidyJoseRsvp prefersReducedMotion={prefersReducedMotion} />
           <NeidyJoseBlessings prefersReducedMotion={prefersReducedMotion} />
+          <NeidyJoseMemoriesSection prefersReducedMotion={prefersReducedMotion} />
           <NeidyJoseClosing prefersReducedMotion={prefersReducedMotion} />
         </main>
       </div>
