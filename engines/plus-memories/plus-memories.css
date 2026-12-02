@@ -1,0 +1,74 @@
+/* HAXR Plus Memories — Motor Editorial Partilhado */
+
+.plus-memories-root {
+  background-color: var(--pm-surface);
+  color: var(--pm-ink);
+  min-height: 100vh;
+}
+
+.plus-memories-card {
+  background-color: var(--pm-card);
+  border: 1px solid var(--pm-border);
+  box-shadow: 0 4px 20px rgba(23, 19, 18, 0.04);
+}
+
+.plus-memories-card-completed {
+  background-color: var(--pm-card-completed);
+  border-color: var(--pm-accent-border);
+}
+
+.plus-memories-badge-pending {
+  border: 1px solid var(--pm-border);
+  color: var(--pm-accent);
+  background-color: var(--pm-accent-soft);
+}
+
+.plus-memories-badge-completed {
+  background-color: var(--pm-accent);
+  color: var(--pm-cta-text);
+}
+
+.plus-memories-btn-primary {
+  background-color: var(--pm-accent);
+  color: var(--pm-cta-text);
+  box-shadow: 0 4px 16px rgba(10, 33, 26, 0.14);
+  transition: background-color 0.25s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+
+.plus-memories-btn-primary:hover:not(:disabled) {
+  background-color: var(--pm-accent-hover);
+}
+
+.plus-memories-btn-outline {
+  border: 1px solid var(--pm-border);
+  color: var(--pm-ink);
+  background-color: var(--pm-card);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.plus-memories-btn-outline:hover:not(:disabled) {
+  border-color: var(--pm-accent);
+}
+
+.plus-memories-enhance-toggle {
+  background-color: var(--pm-accent-soft);
+  border: 1px solid var(--pm-border);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.plus-memories-enhance-toggle[data-active="true"] {
+  border-color: var(--pm-accent-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plus-memories-root *,
+  .plus-memories-root *::before,
+  .plus-memories-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

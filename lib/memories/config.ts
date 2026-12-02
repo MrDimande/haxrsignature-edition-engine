@@ -8,6 +8,11 @@ import {
   type MemoriesTablePolicy,
 } from "@data/invitations";
 import type { ModerationStatus } from "@lib/db/types";
+import {
+  JESSICA_SAMUEL_CHALLENGE_LABELS,
+  JESSICA_SAMUEL_TABLE_LABELS,
+  JESSICA_SAMUEL_TABLES,
+} from "./events/jessica-samuel";
 
 /**
  * Whitelist oficial padrão dos 12 desafios do Plus Memories no servidor.
@@ -21,12 +26,9 @@ export const TRADITIONAL_MEMORIES_CHALLENGE_WHITELIST = [
   "01", "02", "03", "04", "05", "06", "07", "08",
 ] as const;
 
-export const JESSICA_SAMUEL_TABLE_IDS = Array.from({ length: 21 }, (_, i) =>
-  i + 1 < 10 ? `0${i + 1}` : `${i + 1}`
-);
+export const JESSICA_SAMUEL_TABLE_IDS = JESSICA_SAMUEL_TABLES.map((t) => t.id);
 
 export interface MemoriesChallengeMeta {
-  id: string;
   number: string;
   title: string;
 }
@@ -97,22 +99,6 @@ export const MEMORIES_ACCEPTED_MIME_TYPES = [
 
 export type MemoriesMimeType = (typeof MEMORIES_ACCEPTED_MIME_TYPES)[number];
 
-const FRENCH_NUMBERS: Record<number, string> = {
-  1: "Un", 2: "Deux", 3: "Trois", 4: "Quatre", 5: "Cinq",
-  6: "Six", 7: "Sept", 8: "Huit", 9: "Neuf", 10: "Dix",
-  11: "Onze", 12: "Douze", 13: "Treize", 14: "Quatorze", 15: "Quinze",
-  16: "Seize", 17: "Dix-sept", 18: "Dix-huit", 19: "Dix-neuf", 20: "Vingt",
-  21: "Vingt et un",
-};
-
-const JESSICA_SAMUEL_TABLE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
-  JESSICA_SAMUEL_TABLE_IDS.map((id) => {
-    const n = Number(id);
-    const french = FRENCH_NUMBERS[n] ?? id;
-    return [id, `Table ${id} · ${french}`];
-  })
-);
-
 function envKillSwitchDisabled(slug: string, kind: "UPLOADS" | "GALLERY"): boolean {
   const normalizedSlug = slug.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
   const globalVal = process.env[`MEMORIES_${kind}_DISABLED`]?.trim().toLowerCase();
@@ -180,6 +166,9 @@ export function resolveMemoriesConfig(slug: string): MemoriesEventConfig | null 
   const tableLabels: Readonly<Record<string, string>> =
     invitation.slug === "jessicasamuelwedding" ? JESSICA_SAMUEL_TABLE_LABELS : {};
 
+  const challengeLabels: Readonly<Record<string, MemoriesChallengeMeta>> =
+    invitation.slug === "jessicasamuelwedding" ? JESSICA_SAMUEL_CHALLENGE_LABELS : {};
+
   return {
     ...MEMORIES_DEFAULTS,
     enabled: true,
@@ -195,7 +184,7 @@ export function resolveMemoriesConfig(slug: string): MemoriesEventConfig | null 
     tablePolicy,
     tableIds,
     tableLabels,
-    challengeLabels: {},
+    challengeLabels,
     maxImageFileSizeBytes:
       memoriesFeature.maxImageFileSizeBytes ?? MEMORIES_DEFAULTS.maxImageFileSizeBytes,
     maxVideoFileSizeBytes:

@@ -54,8 +54,14 @@ const WHITELIST_SET = new Set<string>(PLUS_MEMORIES_CHALLENGE_WHITELIST);
  */
 export function calculateLeaderboardFromPhotos(
   photos: RawMemoryPhotoRow[],
-  mode: "provisional" | "final" = "provisional"
+  mode: "provisional" | "final" = "provisional",
+  challengeWhitelist: readonly string[] = PLUS_MEMORIES_CHALLENGE_WHITELIST
 ): LeaderboardEntry[] {
+  const whitelistSet =
+    challengeWhitelist === PLUS_MEMORIES_CHALLENGE_WHITELIST
+      ? WHITELIST_SET
+      : new Set<string>(challengeWhitelist);
+
   // Agrupar por participant_id
   const participantMap = new Map<
     string,
@@ -83,7 +89,7 @@ export function calculateLeaderboardFromPhotos(
 
     entry.photos.push(photo);
 
-    if (photo.challenge_id && WHITELIST_SET.has(photo.challenge_id)) {
+    if (photo.challenge_id && whitelistSet.has(photo.challenge_id)) {
       entry.validChallengePhotos.push(photo);
     }
   }
@@ -114,7 +120,7 @@ export function calculateLeaderboardFromPhotos(
     }
 
     const uniqueChallengeIds = Array.from(earliestPerChallenge.keys());
-    const completedCount = Math.min(12, uniqueChallengeIds.length);
+    const completedCount = Math.min(whitelistSet.size || 12, uniqueChallengeIds.length);
 
     let completedAtIso: string | null = null;
     if (completedCount > 0) {
@@ -168,8 +174,13 @@ export function calculateLeaderboardFromPhotos(
  */
 export function getParticipantProgressFromPhotos(
   photos: RawMemoryPhotoRow[],
-  participantId: string
+  participantId: string,
+  challengeWhitelist: readonly string[] = PLUS_MEMORIES_CHALLENGE_WHITELIST
 ): string[] {
+  const whitelistSet =
+    challengeWhitelist === PLUS_MEMORIES_CHALLENGE_WHITELIST
+      ? WHITELIST_SET
+      : new Set<string>(challengeWhitelist);
   const completedSet = new Set<string>();
 
   for (const photo of photos) {
@@ -177,7 +188,7 @@ export function getParticipantProgressFromPhotos(
       photo.participant_id === participantId &&
       photo.moderation_status !== "rejected" &&
       photo.challenge_id &&
-      WHITELIST_SET.has(photo.challenge_id)
+      whitelistSet.has(photo.challenge_id)
     ) {
       completedSet.add(photo.challenge_id);
     }
@@ -211,13 +222,19 @@ export async function getMemoriesLeaderboard(
     return { success: false, error: "Erro ao consultar a classificação." };
   }
 
-  const leaderboard = calculateLeaderboardFromPhotos(data as RawMemoryPhotoRow[], mode);
+  const leaderboard = calculateLeaderboardFromPhotos(
+    data as RawMemoryPhotoRow[],
+    mode,
+    config.challengeWhitelist
+  );
+  const totalChallenges =
+    config.competition?.totalChallenges ?? config.challengeWhitelist.length;
 
   return {
     success: true,
     slug: config.invitationSlug,
     mode,
-    totalChallenges: 12,
+    totalChallenges,
     leaderboard,
   };
 }
@@ -264,8 +281,11 @@ export async function getParticipantProgress(
 
   const completedChallengeIds = getParticipantProgressFromPhotos(
     data as RawMemoryPhotoRow[],
-    participantId
+    participantId,
+    config.challengeWhitelist
   );
+  const totalChallenges =
+    config.competition?.totalChallenges ?? config.challengeWhitelist.length;
 
   return {
     success: true,
@@ -273,6 +293,6 @@ export async function getParticipantProgress(
     participantId,
     completedChallengeIds,
     completedCount: completedChallengeIds.length,
-    totalChallenges: 12,
+    totalChallenges,
   };
 }

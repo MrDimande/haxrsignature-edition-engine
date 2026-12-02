@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { getInvitation, getActiveInvitations } from "@data/invitations";
 import { getTheme } from "@theme/resolver";
 import { resolveSlug } from "@lib/engine";
+import { resolveMemoriesConfig } from "@lib/memories/config";
+import { getMemoriesEventProfile } from "@lib/memories/events/registry";
 import { MemoriasExperience } from "@engines/true-theme/profiles/primavera-lobolo/memories/MemoriasExperience";
-import { PlusMemoriasExperience } from "@engines/true-theme/profiles/jessica-samuel-wedding/memories/PlusMemoriasExperience";
+import { PlusMemoriesExperienceCore } from "@engines/plus-memories/PlusMemoriesExperienceCore";
 
 interface MemoriasPageProps {
   params: Promise<{ slug: string }>;
@@ -83,10 +85,16 @@ export default async function MemoriasPage({
   const variant = invitation.features.memories.variant;
 
   if (variant === "plus-memories") {
+    const memoriesConfig = resolveMemoriesConfig(canonicalSlug);
+    const memoriesProfile = getMemoriesEventProfile(canonicalSlug);
+    if (!memoriesConfig || !memoriesProfile) {
+      notFound();
+    }
+
     return (
-      <PlusMemoriasExperience
-        config={invitation}
-        theme={theme}
+      <PlusMemoriesExperienceCore
+        config={memoriesConfig}
+        profile={memoriesProfile}
         tableId={mesa}
       />
     );
