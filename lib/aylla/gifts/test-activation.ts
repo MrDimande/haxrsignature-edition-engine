@@ -50,8 +50,14 @@ export function isAyllaEditionRealDeliveryStagingEnabled(): boolean {
  * Runtime registry availability check for Edition Baby Aylla routes and UI.
  */
 export function isAyllaEditionRegistryOperational(): boolean {
+  const publicReservationsEnabled =
+    process.env.VERCEL_ENV === "production" &&
+    process.env.HAXR_GIFT_CATALOG_V3_ENABLED === "true" &&
+    process.env.HAXR_AYLLA_GIFT_PUBLIC_RESERVATIONS_ENABLED === "true";
+
   return (
     AYLLA_GIFTS_CONFIG.enabled ||
+    publicReservationsEnabled ||
     isAyllaEditionTestActivationEnabled() ||
     isAyllaEditionRealDeliveryStagingEnabled()
   );
