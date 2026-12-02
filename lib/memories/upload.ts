@@ -314,7 +314,8 @@ export async function createMemoryUploadIntent(
 
   assertCanonicalStoragePath(storagePath);
 
-  const expiresAt = Date.now() + config.uploadIntentTtlSeconds * 1000;
+  const nowMs = (options?.now ?? new Date()).getTime();
+  const expiresAt = nowMs + config.uploadIntentTtlSeconds * 1000;
   const expiresAtIso = new Date(expiresAt).toISOString();
 
   try {

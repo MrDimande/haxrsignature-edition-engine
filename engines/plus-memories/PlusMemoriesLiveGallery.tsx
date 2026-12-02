@@ -369,10 +369,10 @@ export function PlusMemoriesLiveGallery({
                     </div>
                   )}
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-80 group-hover:opacity-95 transition-opacity duration-200 p-3 flex flex-col justify-between">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent opacity-85 group-hover:opacity-95 transition-opacity duration-200 p-3 flex flex-col justify-between">
                     <div className="flex justify-end">
                       {tableLbl && (
-                        <span className="text-[9px] font-display font-medium tracking-wider text-white bg-black/60 px-2 py-0.5 rounded-md backdrop-blur-xs">
+                        <span className="text-[9px] font-display font-medium tracking-wider text-white bg-black/65 px-2 py-0.5 rounded-md backdrop-blur-xs">
                           {tableLbl}
                         </span>
                       )}
@@ -381,15 +381,15 @@ export function PlusMemoriesLiveGallery({
                     <div className="space-y-0.5">
                       {challenge && (
                         <p
-                          className="text-[9px] font-display uppercase tracking-widest font-medium truncate"
-                          style={{ color: theme.highlightColor }}
+                          className="text-[9px] font-display uppercase tracking-widest font-medium truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                          style={{ color: "#F2E5C6" }}
                         >
                           #{challenge.number} {challenge.title}
                         </p>
                       )}
                       {item.guestName && (
-                        <p className="text-[10px] font-body text-white/90 truncate flex items-center gap-1 font-light">
-                          <User className="w-2.5 h-2.5 shrink-0 opacity-80" aria-hidden />
+                        <p className="text-[10px] font-body text-white/95 truncate flex items-center gap-1 font-light drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                          <User className="w-2.5 h-2.5 shrink-0 opacity-85" aria-hidden />
                           {item.guestName}
                         </p>
                       )}
@@ -466,7 +466,7 @@ export function PlusMemoriesLiveGallery({
                   {activeLightboxItem.challengeId && (
                     <p
                       className="text-[10px] font-display uppercase tracking-[0.2em] font-medium"
-                      style={{ color: theme.highlightColor }}
+                      style={{ color: "#F2E5C6" }}
                     >
                       Desafio #{activeLightboxItem.challengeId}
                     </p>
@@ -478,7 +478,7 @@ export function PlusMemoriesLiveGallery({
                   )}
                   {activeLightboxItem.guestName && (
                     <p className="font-body text-xs text-white/80 flex items-center justify-center sm:justify-start gap-1 font-light">
-                      <User className="w-3 h-3" style={{ color: theme.highlightColor }} aria-hidden />
+                      <User className="w-3 h-3" style={{ color: "#F2E5C6" }} aria-hidden />
                       Partilhado por:{" "}
                       <span className="font-medium text-white">
                         {activeLightboxItem.guestName}
@@ -509,7 +509,7 @@ export function PlusMemoriesLiveGallery({
                   >
                     <Download
                       className="w-3.5 h-3.5"
-                      style={{ color: theme.highlightColor }}
+                      style={{ color: "#F2E5C6" }}
                       aria-hidden
                     />
                     <span>{downloading ? "A guardar..." : "Guardar"}</span>
