@@ -40,12 +40,16 @@ test("Neon live provider integration against Neon Production", async () => {
     assert.equal(db.name, "neon");
     assert.equal(db.isConfigured(), true);
 
-    // 1. Query wedding photos for jessicasamuelwedding
-    const photos1 = await db.listMemoriesPhotos("jessicasamuelwedding", 100);
+    // 1. Query historical wedding photos for jessicasamuelwedding (legacy non-rejected visibility)
+    const photos1 = await db.listMemoriesPhotos("jessicasamuelwedding", 100, {
+      allowedStatuses: ["approved", "pending"],
+    });
     assert.equal(photos1.length, 62, "jessicasamuelwedding must have 62 photos");
 
-    // 2. Query wedding photos for jessicaesamueltraditionalwedding
-    const photos2 = await db.listMemoriesPhotos("jessicaesamueltraditionalwedding", 100);
+    // 2. Query historical wedding photos for jessicaesamueltraditionalwedding
+    const photos2 = await db.listMemoriesPhotos("jessicaesamueltraditionalwedding", 100, {
+      allowedStatuses: ["approved", "pending"],
+    });
     assert.equal(photos2.length, 85, "jessicaesamueltraditionalwedding must have 85 photos");
 
     // Total

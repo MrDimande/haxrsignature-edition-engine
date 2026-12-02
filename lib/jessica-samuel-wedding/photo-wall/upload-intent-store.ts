@@ -16,6 +16,11 @@ export type {
 
 export interface PhotoUploadIntentRepository {
   create(input: CreatePhotoUploadIntentRecordInput): Promise<void>;
+  getById?(input: {
+    photoId: string;
+    slug: string;
+    bucketName: string;
+  }): Promise<PhotoUploadIntentRecord | null>;
   consume(
     input: ConsumePhotoUploadIntentInput
   ): Promise<PhotoUploadIntentRecord | null>;
@@ -70,6 +75,29 @@ export class SupabasePhotoUploadIntentRepository
     }
   }
 
+  async getById(input: {
+    photoId: string;
+    slug: string;
+    bucketName: string;
+  }): Promise<PhotoUploadIntentRecord | null> {
+    const supabase = createAdminClient();
+    const { data, error } = await supabase
+      .from("photo_upload_intents")
+      .select(
+        "id, invitation_slug, bucket_name, storage_path, content_type, declared_file_size_bytes, status, created_at, expires_at, consumed_at"
+      )
+      .eq("id", input.photoId)
+      .eq("invitation_slug", input.slug)
+      .eq("bucket_name", input.bucketName)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return data ? mapRow(data as PhotoUploadIntentRow) : null;
+  }
+
   async consume(
     input: ConsumePhotoUploadIntentInput
   ): Promise<PhotoUploadIntentRecord | null> {
@@ -104,6 +132,18 @@ export class EditionPhotoUploadIntentRepository
   async create(input: CreatePhotoUploadIntentRecordInput): Promise<void> {
     const db = getEditionDatabaseProvider();
     await db.createUploadIntent(input);
+  }
+
+  async getById(input: {
+    photoId: string;
+    slug: string;
+    bucketName: string;
+  }): Promise<PhotoUploadIntentRecord | null> {
+    const db = getEditionDatabaseProvider();
+    if (typeof db.getUploadIntent === "function") {
+      return await db.getUploadIntent(input);
+    }
+    return null;
   }
 
   async consume(

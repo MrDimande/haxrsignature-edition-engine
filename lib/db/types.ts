@@ -1,5 +1,18 @@
 export type DatabaseProviderName = 'neon' | 'supabase';
 
+export type ModerationStatus = 'pending' | 'approved' | 'rejected';
+
+export type ListMemoriesPhotosOptions = {
+  allowedStatuses?: readonly ModerationStatus[];
+  offset?: number;
+};
+
+export type AdminListMemoriesPhotosOptions = {
+  status?: ModerationStatus | 'all';
+  limit?: number;
+  offset?: number;
+};
+
 export type PublicMemoryPhotoRow = {
   id: string;
   caption: string | null;
@@ -9,6 +22,20 @@ export type PublicMemoryPhotoRow = {
   created_at: string;
   storage_path: string;
   content_type: string;
+};
+
+export type AdminMemoryPhotoRow = PublicMemoryPhotoRow & {
+  moderation_status: ModerationStatus;
+  file_size_bytes: number;
+  original_filename: string;
+  participant_id: string | null;
+};
+
+export type MemoriesStatusCounts = {
+  pending: number;
+  approved: number;
+  rejected: number;
+  total: number;
 };
 
 export type InsertPendingPhotoInput = {
@@ -74,9 +101,25 @@ export type LeaderboardPhotoRow = {
 export interface EditionDatabaseProvider {
   readonly name: DatabaseProviderName;
   isConfigured(): boolean;
-  listMemoriesPhotos(slug: string, limit?: number): Promise<PublicMemoryPhotoRow[]>;
+  listMemoriesPhotos(
+    slug: string,
+    limit?: number,
+    options?: ListMemoriesPhotosOptions
+  ): Promise<PublicMemoryPhotoRow[]>;
+  countMemoriesPhotos?(slug: string, options?: ListMemoriesPhotosOptions): Promise<number>;
+  listMemoriesPhotosForAdmin?(
+    slug: string,
+    options?: AdminListMemoriesPhotosOptions
+  ): Promise<AdminMemoryPhotoRow[]>;
+  countMemoriesByStatus?(slug: string): Promise<MemoriesStatusCounts>;
   insertPendingPhoto(input: InsertPendingPhotoInput): Promise<boolean>;
+  checkPhotoExists?(photoId: string, slug: string): Promise<boolean>;
   createUploadIntent(input: CreatePhotoUploadIntentRecordInput): Promise<void>;
+  getUploadIntent?(input: {
+    photoId: string;
+    slug: string;
+    bucketName: string;
+  }): Promise<PhotoUploadIntentRecord | null>;
   consumeUploadIntent(input: ConsumePhotoUploadIntentInput): Promise<PhotoUploadIntentRecord | null>;
   checkApiRateLimit(bucketKey: string, maxRequests: number, windowSeconds: number): Promise<RateLimitCheckResult>;
   getLeaderboardPhotos(slug: string): Promise<LeaderboardPhotoRow[]>;

@@ -2,17 +2,16 @@ import { randomUUID } from "node:crypto";
 import { getEditionDatabaseProvider } from "@lib/db";
 import { publicMutationRateLimit } from "@lib/security/mutation-rate-limit";
 import { RATE_LIMITS } from "@lib/security/rate-limit";
-import { resolveMemoriesConfig, PLUS_MEMORIES_CHALLENGE_WHITELIST, type MemoriesEventConfig } from "./config";
+import {
+  isWithinMemoriesWindow,
+  resolveMemoriesConfig,
+  type MemoriesEventConfig,
+} from "./config";
 import {
   buildStoragePath,
   matchesMagicBytes,
-  maxBytesForContentType,
   normalizeUploadFileName,
   resolveContentType,
-  validateCaption,
-  validateContentType,
-  validateFileSize,
-  validateGuestName,
 } from "@lib/jessica-samuel-wedding/photo-wall/validation";
 import { getPhotoUploadIntentRepository } from "@lib/jessica-samuel-wedding/photo-wall/upload-intent-store";
 import {
@@ -46,6 +45,7 @@ export type MemoryUploadIntentResult =
       uploadUrl: string;
       storagePath: string;
       expiresAt: string;
+      resolvedContentType: string;
     }
   | { success: false; error: string; code?: string; retryAfterSeconds?: number };
 
@@ -57,6 +57,11 @@ export type MemoryCompleteInput = {
   challengeId?: string;
   tableId?: string;
   participantId?: string;
+};
+
+export type MemoriesUploadRuntimeOptions = {
+  now?: Date;
+  configOverrides?: Partial<MemoriesEventConfig>;
 };
 
 // ──────────────────────────────────────────────
@@ -76,10 +81,77 @@ type SignedUploadUrlFn = (
 let legacySignedUploadUrlTestSeam: SignedUploadUrlFn | null = null;
 
 // ──────────────────────────────────────────────
-// Validadores locais
+// Validadores locais parametrizados pelo evento
 // ──────────────────────────────────────────────
 
 const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SAFE_TABLE_ID_REGEX = /^[a-zA-Z0-9_-]{1,12}$/;
+
+function formatMegabytes(bytes: number): string {
+  return String(Math.max(1, Math.round(bytes / (1024 * 1024))));
+}
+
+function validateEventContentType(
+  contentType: string,
+  config: MemoriesEventConfig
+): string | null {
+  const accepted = new Set([
+    ...config.acceptedImageMimeTypes,
+    ...config.acceptedVideoMimeTypes,
+  ]);
+  if (!accepted.has(contentType)) {
+    return "Tipo não suportado. Use foto (JPEG, PNG, HEIC) ou vídeo (MP4, MOV).";
+  }
+  return null;
+}
+
+function maxBytesForConfigContentType(
+  contentType: string,
+  config: MemoriesEventConfig
+): number {
+  return contentType.startsWith("video/")
+    ? config.maxVideoFileSizeBytes
+    : config.maxImageFileSizeBytes;
+}
+
+function validateEventFileSize(
+  fileSizeBytes: number,
+  contentType: string,
+  config: MemoriesEventConfig
+): string | null {
+  if (!Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0) {
+    return "Tamanho de ficheiro inválido.";
+  }
+
+  const limit = maxBytesForConfigContentType(contentType, config);
+  if (fileSizeBytes > limit) {
+    const kind = contentType.startsWith("video/") ? "vídeo" : "ficheiro";
+    return `O ${kind} excede o limite de ${formatMegabytes(limit)} MB.`;
+  }
+  return null;
+}
+
+function validateEventGuestName(
+  guestName: string | undefined,
+  config: MemoriesEventConfig
+): string | null {
+  if (!guestName?.trim()) return null;
+  if (guestName.trim().length > config.maxGuestNameLength) {
+    return "Nome demasiado longo.";
+  }
+  return null;
+}
+
+function validateEventCaption(
+  caption: string | undefined,
+  config: MemoriesEventConfig
+): string | null {
+  if (!caption?.trim()) return null;
+  if (caption.trim().length > config.maxCaptionLength) {
+    return "Legenda demasiado longa.";
+  }
+  return null;
+}
 
 function validateParticipantId(participantId?: string): string | null {
   if (!participantId?.trim()) return null;
@@ -90,19 +162,48 @@ function validateParticipantId(participantId?: string): string | null {
   return null;
 }
 
-function validateChallengeId(challengeId?: string): string | null {
-  if (!challengeId?.trim()) return null;
+function validateEventChallengeId(
+  challengeId: string | undefined,
+  config: MemoriesEventConfig
+): string | null {
+  if (!challengeId?.trim()) return null; // Momento livre (sem desafio) é sempre válido
   const trimmed = challengeId.trim();
-  if (trimmed.length > 20 || !PLUS_MEMORIES_CHALLENGE_WHITELIST.includes(trimmed as any)) {
+  if (!config.challengeWhitelist.includes(trimmed)) {
     return "ID de desafio inválido.";
   }
   return null;
 }
 
-function validateTableId(tableId?: string): string | null {
+function validateEventTableId(
+  tableId: string | undefined,
+  config: MemoriesEventConfig
+): string | null {
   if (!tableId?.trim()) return null;
-  if (tableId.trim().length > 10) return "Número de mesa inválido.";
+  const trimmed = tableId.trim();
+
+  if (config.tablePolicy === "none") {
+    return "Selecção de mesa não disponível para este evento.";
+  }
+
+  if (!SAFE_TABLE_ID_REGEX.test(trimmed)) {
+    return "Número de mesa inválido.";
+  }
+
+  if (config.tablePolicy === "whitelist" && config.tableIds.length > 0) {
+    if (!config.tableIds.includes(trimmed)) {
+      return "Mesa não encontrada na lista oficial deste evento.";
+    }
+  }
+
   return null;
+}
+
+function applyConfigOverrides(
+  base: MemoriesEventConfig,
+  overrides?: Partial<MemoriesEventConfig>
+): MemoriesEventConfig {
+  if (!overrides) return base;
+  return { ...base, ...overrides };
 }
 
 // ──────────────────────────────────────────────
@@ -111,7 +212,8 @@ function validateTableId(tableId?: string): string | null {
 
 export async function createMemoryUploadIntent(
   input: MemoryUploadIntentInput,
-  request: Request
+  request: Request,
+  options?: MemoriesUploadRuntimeOptions
 ): Promise<MemoryUploadIntentResult> {
   // 1. FREEZE CHECK FAIL-CLOSED (antes de qualquer alocação de ID, DB ou storage)
   if (isMemoriesWriteFrozen()) {
@@ -122,9 +224,27 @@ export async function createMemoryUploadIntent(
     };
   }
 
-  const config = resolveMemoriesConfig(input.slug);
-  if (!config) {
+  const baseConfig = resolveMemoriesConfig(input.slug);
+  if (!baseConfig) {
     return { success: false, error: "Convite não encontrado.", code: "NOT_FOUND" };
+  }
+
+  const config = applyConfigOverrides(baseConfig, options?.configOverrides);
+
+  if (!config.uploadsEnabled) {
+    return {
+      success: false,
+      error: "O envio de novos momentos encontra-se temporariamente suspenso.",
+      code: "UPLOADS_DISABLED",
+    };
+  }
+
+  if (!isWithinMemoriesWindow(config, options?.now ?? new Date())) {
+    return {
+      success: false,
+      error: "A janela oficial para envio de memórias deste evento não se encontra aberta.",
+      code: "EVENT_WINDOW_CLOSED",
+    };
   }
 
   const storageSlug = config.invitationSlug;
@@ -138,22 +258,22 @@ export async function createMemoryUploadIntent(
     };
   }
 
-  const typeError = validateContentType(resolvedType);
+  const typeError = validateEventContentType(resolvedType, config);
   if (typeError) return { success: false, error: typeError };
 
-  const sizeError = validateFileSize(input.fileSizeBytes, resolvedType);
+  const sizeError = validateEventFileSize(input.fileSizeBytes, resolvedType, config);
   if (sizeError) return { success: false, error: sizeError };
 
-  const nameError = validateGuestName(input.guestName);
+  const nameError = validateEventGuestName(input.guestName, config);
   if (nameError) return { success: false, error: nameError };
 
-  const captionError = validateCaption(input.caption);
+  const captionError = validateEventCaption(input.caption, config);
   if (captionError) return { success: false, error: captionError };
 
-  const challengeError = validateChallengeId(input.challengeId);
+  const challengeError = validateEventChallengeId(input.challengeId, config);
   if (challengeError) return { success: false, error: challengeError };
 
-  const tableError = validateTableId(input.tableId);
+  const tableError = validateEventTableId(input.tableId, config);
   if (tableError) return { success: false, error: tableError };
 
   const participantError = validateParticipantId(input.participantId);
@@ -194,8 +314,7 @@ export async function createMemoryUploadIntent(
 
   assertCanonicalStoragePath(storagePath);
 
-  const expiresAt =
-    Date.now() + config.uploadIntentTtlSeconds * 1000;
+  const expiresAt = Date.now() + config.uploadIntentTtlSeconds * 1000;
   const expiresAtIso = new Date(expiresAt).toISOString();
 
   try {
@@ -254,6 +373,7 @@ export async function createMemoryUploadIntent(
     uploadUrl,
     storagePath,
     expiresAt: expiresAtIso,
+    resolvedContentType: resolvedType,
   };
 }
 
@@ -271,30 +391,32 @@ export async function completeMemoryUpload(
     challengeId?: string;
     tableId?: string;
     participantId?: string;
-  } = {}
+  } = {},
+  options?: MemoriesUploadRuntimeOptions
 ): Promise<{ success: boolean; error?: string; code?: string; retryAfterSeconds?: number }> {
   // NOTA ARQUITECTURAL CRÍTICA:
-  // NÃO bloqueamos completeMemoryUpload pelo freeze para permitir a drenagem
-  // de intents legítimos já em trânsito dentro da janela de TTL.
+  // NÃO bloqueamos completeMemoryUpload pelo freeze ou fecho imediato de janela
+  // para permitir a drenagem de intents legítimos já em trânsito dentro da janela de TTL.
 
-  const config = resolveMemoriesConfig(slug);
-  if (!config) {
+  const baseConfig = resolveMemoriesConfig(slug);
+  if (!baseConfig) {
     return { success: false, error: "Convite não encontrado.", code: "NOT_FOUND" };
   }
+  const config = applyConfigOverrides(baseConfig, options?.configOverrides);
 
   const storageSlug = config.invitationSlug;
   const bucketName = config.bucket;
 
-  const nameError = validateGuestName(metadata.guestName);
+  const nameError = validateEventGuestName(metadata.guestName, config);
   if (nameError) return { success: false, error: nameError };
 
-  const captionError = validateCaption(metadata.caption);
+  const captionError = validateEventCaption(metadata.caption, config);
   if (captionError) return { success: false, error: captionError };
 
-  const challengeError = validateChallengeId(metadata.challengeId);
+  const challengeError = validateEventChallengeId(metadata.challengeId, config);
   if (challengeError) return { success: false, error: challengeError };
 
-  const tableError = validateTableId(metadata.tableId);
+  const tableError = validateEventTableId(metadata.tableId, config);
   if (tableError) return { success: false, error: tableError };
 
   const participantError = validateParticipantId(metadata.participantId);
@@ -331,25 +453,66 @@ export async function completeMemoryUpload(
     };
   }
 
-  let intent;
-  try {
-    intent = await getPhotoUploadIntentRepository().consume({
-      photoId,
-      slug: storageSlug,
-      bucketName,
-      nowIso: new Date().toISOString(),
-    });
-  } catch {
-    console.error("[Memories] consume intent error");
-    return {
-      success: false,
-      error: "Não foi possível confirmar o envio.",
-      code: "INTENT_EXPIRED",
-    };
-  }
+  const repo = getPhotoUploadIntentRepository();
+  const supportsPeek = typeof repo.getById === "function";
+  const now = options?.now ?? new Date();
+  const nowIso = now.toISOString();
 
-  if (!intent) {
-    return { success: false, error: "Pedido de envio expirado.", code: "INTENT_EXPIRED" };
+  let intent;
+  if (supportsPeek) {
+    let peeked;
+    try {
+      peeked = await repo.getById!({
+        photoId,
+        slug: storageSlug,
+        bucketName,
+      });
+    } catch {
+      console.error("[Memories] get intent error");
+      return {
+        success: false,
+        error: "Não foi possível confirmar o envio.",
+        code: "INTENT_EXPIRED",
+      };
+    }
+
+    if (!peeked) {
+      return { success: false, error: "Pedido de envio expirado.", code: "INTENT_EXPIRED" };
+    }
+
+    if (peeked.status === "consumed") {
+      if (typeof db.checkPhotoExists === "function" && (await db.checkPhotoExists(photoId, storageSlug))) {
+        return { success: true };
+      }
+      return { success: false, error: "Pedido de envio expirado.", code: "INTENT_EXPIRED" };
+    }
+
+    if (peeked.status !== "pending" || Date.parse(peeked.expiresAt) <= now.getTime()) {
+      return { success: false, error: "Pedido de envio expirado.", code: "INTENT_EXPIRED" };
+    }
+
+    intent = peeked;
+  } else {
+    // Compatibilidade estrita com mocks mínimos antigos que apenas implementam { create, consume }.
+    try {
+      intent = await repo.consume({
+        photoId,
+        slug: storageSlug,
+        bucketName,
+        nowIso,
+      });
+    } catch {
+      console.error("[Memories] consume intent error");
+      return {
+        success: false,
+        error: "Não foi possível confirmar o envio.",
+        code: "INTENT_EXPIRED",
+      };
+    }
+
+    if (!intent) {
+      return { success: false, error: "Pedido de envio expirado.", code: "INTENT_EXPIRED" };
+    }
   }
 
   if (
@@ -363,7 +526,6 @@ export async function completeMemoryUpload(
 
   const provider = getMemoriesStorageProvider();
 
-  // Inspecção de objecto desacoplada do provider (evita carregar 100MB em serverless)
   let objectInfo;
   try {
     objectInfo = await provider.getObjectInfo(intent.storagePath);
@@ -386,15 +548,18 @@ export async function completeMemoryUpload(
 
   const actualSizeBytes = objectInfo.contentLength;
 
-  const sizeError = validateFileSize(actualSizeBytes, intent.contentType);
+  const sizeError = validateEventFileSize(actualSizeBytes, intent.contentType, config);
   if (sizeError || actualSizeBytes > intent.declaredFileSizeBytes) {
     await provider.remove(intent.storagePath);
+    if (supportsPeek) {
+      await repo.consume({ photoId, slug: storageSlug, bucketName, nowIso }).catch(() => null);
+    }
     return {
       success: false,
       error:
         sizeError ??
-        `O ficheiro excede o limite de ${Math.round(
-          maxBytesForContentType(intent.contentType) / (1024 * 1024)
+        `O ficheiro excede o limite de ${formatMegabytes(
+          maxBytesForConfigContentType(intent.contentType, config)
         )} MB.`,
     };
   }
@@ -403,6 +568,9 @@ export async function completeMemoryUpload(
   const prefixBytes = await provider.readObjectPrefix(intent.storagePath, 512);
   if (!prefixBytes || !matchesMagicBytes(prefixBytes, intent.contentType)) {
     await provider.remove(intent.storagePath);
+    if (supportsPeek) {
+      await repo.consume({ photoId, slug: storageSlug, bucketName, nowIso }).catch(() => null);
+    }
     return {
       success: false,
       error: "Tipo de ficheiro inválido.",
@@ -433,6 +601,15 @@ export async function completeMemoryUpload(
       error: "Não foi possível registar a memória.",
       code: "DB_ERROR",
     };
+  }
+
+  if (supportsPeek) {
+    await repo.consume({
+      photoId,
+      slug: storageSlug,
+      bucketName,
+      nowIso,
+    }).catch(() => null);
   }
 
   return { success: true };

@@ -47,11 +47,29 @@ export interface InvitationCompetitionConfig {
   totalChallenges: number;
 }
 
+export type GalleryModerationPolicy = "approved-only" | "legacy-exclude-rejected";
+export type MemoriesTablePolicy = "none" | "whitelist" | "legacy-optional";
+
 export interface InvitationFeatures {
   memories?: {
     enabled: boolean;
     /** Perfil funcional da experiência (determina componentes, desafios, etc.) */
     variant: MemoriesVariant;
+    /** Política de moderação pública (fail-closed 'approved-only' por omissão) */
+    galleryModerationPolicy?: GalleryModerationPolicy;
+    /** Janela temporal opcional (ISO 8601 com timezone) */
+    opensAt?: string | null;
+    closesAt?: string | null;
+    /** Switches operacionais granulares */
+    uploadsEnabled?: boolean;
+    publicGalleryEnabled?: boolean;
+    /** Limites opcionais específicos por evento */
+    maxImageFileSizeBytes?: number;
+    maxVideoFileSizeBytes?: number;
+    /** Política de mesas e desafios permitidos */
+    tablePolicy?: MemoriesTablePolicy;
+    challengeWhitelist?: readonly string[];
+    tableIds?: readonly string[];
     competition?: InvitationCompetitionConfig;
   };
 }
@@ -157,6 +175,8 @@ export const INVITATIONS: Record<string, InvitationConfig> = {
       memories: {
         enabled: true,
         variant: "traditional-memories",
+        galleryModerationPolicy: "legacy-exclude-rejected",
+        tablePolicy: "legacy-optional",
       },
     },
   },
@@ -280,6 +300,8 @@ export const INVITATIONS: Record<string, InvitationConfig> = {
       memories: {
         enabled: true,
         variant: "plus-memories",
+        galleryModerationPolicy: "legacy-exclude-rejected",
+        tablePolicy: "whitelist",
         competition: {
           enabled: true,
           mode: "unique-challenges",

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Play, X, Camera, User, Download, Share2 } from "lucide-react";
 import type { PublicMemoryItem } from "@lib/memories/gallery";
+import { memoriesFetch } from "@lib/memories/client-session";
 import { PLUS_MEMORY_CHALLENGES, getTableLabel } from "./plus-memorias-challenges";
 
 interface PlusMemoriasLiveGalleryProps {
@@ -20,7 +21,7 @@ export function PlusMemoriasLiveGallery({ slug, refreshTrigger = 0 }: PlusMemori
 
   const fetchMemories = async () => {
     try {
-      const res = await fetch(`/api/memories?slug=${encodeURIComponent(slug)}`);
+      const res = await memoriesFetch(slug, `/api/memories?slug=${encodeURIComponent(slug)}`);
       const data = await res.json();
       if (data.success && Array.isArray(data.memories)) {
         setMemories(data.memories);

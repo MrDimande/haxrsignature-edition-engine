@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Play, X, Filter, Camera, User, Download, Share2, Check } from "lucide-react";
 import type { PublicMemoryItem } from "@lib/jessica-samuel-traditional/memories/gallery";
+import { memoriesFetch } from "@lib/memories/client-session";
 import { MEMORY_CHALLENGES } from "./memorias-challenges";
 
 interface MemoriasLiveGalleryProps {
@@ -21,7 +22,7 @@ export function MemoriasLiveGallery({ slug, refreshTrigger = 0 }: MemoriasLiveGa
 
   const fetchMemories = async () => {
     try {
-      const res = await fetch(`/api/memories?slug=${encodeURIComponent(slug)}`);
+      const res = await memoriesFetch(slug, `/api/memories?slug=${encodeURIComponent(slug)}`);
       const data = await res.json();
       if (data.success && Array.isArray(data.memories)) {
         setMemories(data.memories);

@@ -2,6 +2,11 @@ import { createAdminClient, isSupabaseConfigured } from '@lib/supabase/server';
 import type {
   EditionDatabaseProvider,
   PublicMemoryPhotoRow,
+  AdminMemoryPhotoRow,
+  MemoriesStatusCounts,
+  ListMemoriesPhotosOptions,
+  AdminListMemoriesPhotosOptions,
+  ModerationStatus,
   InsertPendingPhotoInput,
   CreatePhotoUploadIntentRecordInput,
   ConsumePhotoUploadIntentInput,
@@ -12,6 +17,13 @@ import type {
   ReserveGiftResult,
 } from './types';
 
+const VALID_STATUSES = new Set<ModerationStatus>(['pending', 'approved', 'rejected']);
+
+function resolveStatuses(allowed?: readonly ModerationStatus[]): ModerationStatus[] {
+  if (!allowed) return ['approved'];
+  return Array.from(new Set(allowed.filter((s) => VALID_STATUSES.has(s))));
+}
+
 export class SupabaseDatabaseProvider implements EditionDatabaseProvider {
   readonly name = 'supabase' as const;
 
@@ -19,18 +31,126 @@ export class SupabaseDatabaseProvider implements EditionDatabaseProvider {
     return isSupabaseConfigured();
   }
 
-  async listMemoriesPhotos(slug: string, limit = 100): Promise<PublicMemoryPhotoRow[]> {
+  async listMemoriesPhotos(
+    slug: string,
+    limit = 100,
+    options?: ListMemoriesPhotosOptions
+  ): Promise<PublicMemoryPhotoRow[]> {
+    const statuses = resolveStatuses(options?.allowedStatuses);
+    if (statuses.length === 0) return [];
+
+    const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 1000);
+    const safeOffset = Math.max(0, Math.trunc(options?.offset ?? 0));
+
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('wedding_photos')
       .select('id, caption, guest_name, challenge_id, table_id, created_at, storage_path, content_type')
       .eq('invitation_slug', slug)
-      .neq('moderation_status', 'rejected')
+      .in('moderation_status', statuses)
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .range(safeOffset, safeOffset + safeLimit - 1);
 
     if (error || !data) return [];
     return data as PublicMemoryPhotoRow[];
+  }
+
+  async countMemoriesPhotos(slug: string, options?: ListMemoriesPhotosOptions): Promise<number> {
+    const statuses = resolveStatuses(options?.allowedStatuses);
+    if (statuses.length === 0) return 0;
+
+    const supabase = createAdminClient();
+    const { count, error } = await supabase
+      .from('wedding_photos')
+      .select('id', { count: 'exact', head: true })
+      .eq('invitation_slug', slug)
+      .in('moderation_status', statuses);
+
+    if (error || typeof count !== 'number') return 0;
+    return count;
+  }
+
+  async listMemoriesPhotosForAdmin(
+    slug: string,
+    options?: AdminListMemoriesPhotosOptions
+  ): Promise<AdminMemoryPhotoRow[]> {
+    const safeLimit = Math.min(Math.max(1, Math.trunc(options?.limit ?? 100)), 500);
+    const safeOffset = Math.max(0, Math.trunc(options?.offset ?? 0));
+    const statuses =
+      options?.status && options.status !== 'all' && VALID_STATUSES.has(options.status)
+        ? [options.status]
+        : ['pending', 'approved', 'rejected'];
+
+    const supabase = createAdminClient();
+    const { data, error } = await supabase
+      .from('wedding_photos')
+      .select(
+        'id, caption, guest_name, challenge_id, table_id, created_at, storage_path, content_type, moderation_status, file_size_bytes, original_filename, participant_id'
+      )
+      .eq('invitation_slug', slug)
+      .in('moderation_status', statuses)
+      .order('created_at', { ascending: false })
+      .range(safeOffset, safeOffset + safeLimit - 1);
+
+    if (error || !data) return [];
+    return data as AdminMemoryPhotoRow[];
+  }
+
+  async countMemoriesByStatus(slug: string): Promise<MemoriesStatusCounts> {
+    const [pending, approved, rejected] = await Promise.all([
+      this.countMemoriesPhotos(slug, { allowedStatuses: ['pending'] }),
+      this.countMemoriesPhotos(slug, { allowedStatuses: ['approved'] }),
+      this.countMemoriesPhotos(slug, { allowedStatuses: ['rejected'] }),
+    ]);
+    return {
+      pending,
+      approved,
+      rejected,
+      total: pending + approved + rejected,
+    };
+  }
+
+  async checkPhotoExists(photoId: string, slug: string): Promise<boolean> {
+    const supabase = createAdminClient();
+    const { data, error } = await supabase
+      .from('wedding_photos')
+      .select('id')
+      .eq('id', photoId)
+      .eq('invitation_slug', slug)
+      .maybeSingle();
+    return !error && Boolean(data);
+  }
+
+  async getUploadIntent(input: {
+    photoId: string;
+    slug: string;
+    bucketName: string;
+  }): Promise<PhotoUploadIntentRecord | null> {
+    const supabase = createAdminClient();
+    const { data, error } = await supabase
+      .from('photo_upload_intents')
+      .select(
+        'id, invitation_slug, bucket_name, storage_path, content_type, declared_file_size_bytes, status, created_at, expires_at, consumed_at'
+      )
+      .eq('id', input.photoId)
+      .eq('invitation_slug', input.slug)
+      .eq('bucket_name', input.bucketName)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    const r = data as any;
+    return {
+      photoId: r.id,
+      slug: r.invitation_slug,
+      bucketName: r.bucket_name,
+      storagePath: r.storage_path,
+      contentType: r.content_type,
+      declaredFileSizeBytes: Number(r.declared_file_size_bytes),
+      status: r.status,
+      createdAt: r.created_at,
+      expiresAt: r.expires_at,
+      consumedAt: r.consumed_at,
+    };
   }
 
   async insertPendingPhoto(input: InsertPendingPhotoInput): Promise<boolean> {

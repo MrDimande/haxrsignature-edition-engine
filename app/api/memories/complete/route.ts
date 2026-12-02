@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
+import { resolveMemoriesConfig } from "@lib/memories/config";
+import { requireMemoriesGuestSession } from "@lib/memories/guest-session";
+import { assertSameOriginRequest } from "@lib/memories/request-security";
 import { completeMemoryUpload } from "@lib/memories/upload";
 
 export async function POST(request: Request) {
+  const originCheck = assertSameOriginRequest(request);
+  if (!originCheck.ok) return originCheck.response;
+
   try {
     const body = (await request.json()) as {
       slug?: string;
@@ -14,12 +20,27 @@ export async function POST(request: Request) {
     };
 
     if (!body || typeof body !== "object") {
-      return NextResponse.json({ success: false, error: "Pedido inválido." }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Pedido inválido." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
     }
 
+    const rawSlug = typeof body.slug === "string" ? body.slug.trim() : "";
+    const config = rawSlug ? resolveMemoriesConfig(rawSlug) : null;
+    if (!config) {
+      return NextResponse.json(
+        { success: false, code: "NOT_FOUND", error: "Convite não encontrado." },
+        { status: 404, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const guestAuth = requireMemoriesGuestSession(request, config.invitationSlug);
+    if (!guestAuth.ok) return guestAuth.response;
+
     const result = await completeMemoryUpload(
-      body.slug ?? "",
-      body.photoId ?? "",
+      config.invitationSlug,
+      typeof body.photoId === "string" ? body.photoId : "",
       request,
       {
         guestName: typeof body.guestName === "string" ? body.guestName : undefined,
@@ -36,26 +57,36 @@ export async function POST(request: Request) {
           ? 429
           : result.code === "NOT_FOUND"
             ? 404
-            : 400;
-      return NextResponse.json(result, {
-        status,
-        headers:
-          result.code === "RATE_LIMITED" && result.retryAfterSeconds
-            ? { "Retry-After": String(result.retryAfterSeconds) }
-            : undefined,
-      });
+            : result.code === "DB_ERROR" || result.code === "SERVICE_UNAVAILABLE"
+              ? 503
+              : 400;
+
+      const headers: Record<string, string> = { "Cache-Control": "no-store" };
+      if (result.code === "RATE_LIMITED" && result.retryAfterSeconds) {
+        headers["Retry-After"] = String(result.retryAfterSeconds);
+      }
+
+      return NextResponse.json(result, { status, headers });
     }
 
-    return NextResponse.json({
-      success: true,
-      message: "Momento guardado com sucesso. Obrigado por nos ajudar a guardar este dia.",
-    });
+    const successMessage =
+      config.galleryModerationPolicy === "approved-only"
+        ? "Momento recebido com sucesso. Após revisão editorial, aparecerá no álbum colectivo."
+        : "Momento guardado com sucesso. Obrigado por nos ajudar a guardar este dia.";
+
+    return NextResponse.json(
+      {
+        success: true,
+        moderationRequired: config.galleryModerationPolicy === "approved-only",
+        message: successMessage,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("POST /api/memories/complete error:", error);
     return NextResponse.json(
       { success: false, error: "Pedido inválido." },
-      { status: 400 }
+      { status: 400, headers: { "Cache-Control": "no-store" } }
     );
   }
 }
-

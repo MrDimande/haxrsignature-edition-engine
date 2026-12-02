@@ -2,6 +2,11 @@ import { getNeonPool } from './neon-client';
 import type {
   EditionDatabaseProvider,
   PublicMemoryPhotoRow,
+  AdminMemoryPhotoRow,
+  MemoriesStatusCounts,
+  ListMemoriesPhotosOptions,
+  AdminListMemoriesPhotosOptions,
+  ModerationStatus,
   InsertPendingPhotoInput,
   CreatePhotoUploadIntentRecordInput,
   ConsumePhotoUploadIntentInput,
@@ -12,24 +17,61 @@ import type {
   ReserveGiftResult,
 } from './types';
 
+export type NeonQueryResult = { rows: any[]; rowCount?: number | null };
+export type NeonQueryFn = (sql: string, params?: unknown[]) => Promise<NeonQueryResult>;
+
+const VALID_MODERATION_STATUSES = new Set<ModerationStatus>(['pending', 'approved', 'rejected']);
+
+function normalizeAllowedStatuses(allowed?: readonly ModerationStatus[]): ModerationStatus[] {
+  if (!allowed) {
+    // Fail-closed: por omissão apenas memórias explicitamente aprovadas são públicas.
+    return ['approved'];
+  }
+  const filtered = allowed.filter((status) => VALID_MODERATION_STATUSES.has(status));
+  return Array.from(new Set(filtered));
+}
+
 export class NeonDatabaseProvider implements EditionDatabaseProvider {
   readonly name = 'neon' as const;
+  private readonly customQueryFn?: NeonQueryFn;
+
+  constructor(options?: { queryFn?: NeonQueryFn }) {
+    this.customQueryFn = options?.queryFn;
+  }
+
+  private async query(sql: string, params: unknown[] = []): Promise<NeonQueryResult> {
+    if (this.customQueryFn) {
+      return this.customQueryFn(sql, params);
+    }
+    return getNeonPool().query(sql, params);
+  }
 
   isConfigured(): boolean {
+    if (this.customQueryFn) return true;
     return Boolean((process.env.DATABASE_URL || '').trim());
   }
 
-  async listMemoriesPhotos(slug: string, limit = 100): Promise<PublicMemoryPhotoRow[]> {
-    const pool = getNeonPool();
+  async listMemoriesPhotos(
+    slug: string,
+    limit = 100,
+    options?: ListMemoriesPhotosOptions
+  ): Promise<PublicMemoryPhotoRow[]> {
+    const statuses = normalizeAllowedStatuses(options?.allowedStatuses);
+    if (statuses.length === 0) return [];
+
+    const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 1000);
+    const safeOffset = Math.max(0, Math.trunc(options?.offset ?? 0));
+
     const query = `
       SELECT id, caption, guest_name, challenge_id, table_id, created_at, storage_path, content_type
       FROM wedding_photos
       WHERE invitation_slug = $1
-        AND moderation_status != 'rejected'
+        AND moderation_status = ANY($3::text[])
       ORDER BY created_at DESC
       LIMIT $2
+      OFFSET $4
     `;
-    const res = await pool.query(query, [slug, limit]);
+    const res = await this.query(query, [slug, safeLimit, statuses, safeOffset]);
     return res.rows.map((r: any) => ({
       id: r.id,
       caption: r.caption,
@@ -42,8 +84,85 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
     }));
   }
 
+  async countMemoriesPhotos(slug: string, options?: ListMemoriesPhotosOptions): Promise<number> {
+    const statuses = normalizeAllowedStatuses(options?.allowedStatuses);
+    if (statuses.length === 0) return 0;
+
+    const res = await this.query(
+      `
+        SELECT COUNT(*)::int AS total
+        FROM wedding_photos
+        WHERE invitation_slug = $1
+          AND moderation_status = ANY($2::text[])
+      `,
+      [slug, statuses]
+    );
+    return Number(res.rows[0]?.total ?? 0);
+  }
+
+  async listMemoriesPhotosForAdmin(
+    slug: string,
+    options?: AdminListMemoriesPhotosOptions
+  ): Promise<AdminMemoryPhotoRow[]> {
+    const safeLimit = Math.min(Math.max(1, Math.trunc(options?.limit ?? 100)), 500);
+    const safeOffset = Math.max(0, Math.trunc(options?.offset ?? 0));
+    const statusFilter =
+      options?.status && options.status !== 'all' && VALID_MODERATION_STATUSES.has(options.status)
+        ? [options.status]
+        : ['pending', 'approved', 'rejected'];
+
+    const res = await this.query(
+      `
+        SELECT id, caption, guest_name, challenge_id, table_id, created_at, storage_path,
+               content_type, moderation_status, file_size_bytes, original_filename, participant_id
+        FROM wedding_photos
+        WHERE invitation_slug = $1
+          AND moderation_status = ANY($2::text[])
+        ORDER BY created_at DESC
+        LIMIT $3
+        OFFSET $4
+      `,
+      [slug, statusFilter, safeLimit, safeOffset]
+    );
+
+    return res.rows.map((r: any) => ({
+      id: r.id,
+      caption: r.caption,
+      guest_name: r.guest_name,
+      challenge_id: r.challenge_id,
+      table_id: r.table_id,
+      created_at: typeof r.created_at === 'object' && r.created_at ? r.created_at.toISOString() : String(r.created_at),
+      storage_path: r.storage_path,
+      content_type: r.content_type,
+      moderation_status: r.moderation_status,
+      file_size_bytes: Number(r.file_size_bytes ?? 0),
+      original_filename: r.original_filename ?? 'original.jpg',
+      participant_id: r.participant_id ?? null,
+    }));
+  }
+
+  async countMemoriesByStatus(slug: string): Promise<MemoriesStatusCounts> {
+    const res = await this.query(
+      `
+        SELECT moderation_status, COUNT(*)::int AS count
+        FROM wedding_photos
+        WHERE invitation_slug = $1
+        GROUP BY moderation_status
+      `,
+      [slug]
+    );
+    const counts: MemoriesStatusCounts = { pending: 0, approved: 0, rejected: 0, total: 0 };
+    for (const row of res.rows) {
+      const count = Number(row.count ?? 0);
+      if (row.moderation_status === 'pending') counts.pending = count;
+      else if (row.moderation_status === 'approved') counts.approved = count;
+      else if (row.moderation_status === 'rejected') counts.rejected = count;
+      counts.total += count;
+    }
+    return counts;
+  }
+
   async insertPendingPhoto(input: InsertPendingPhotoInput): Promise<boolean> {
-    const pool = getNeonPool();
     const query = `
       INSERT INTO wedding_photos (
         id, invitation_slug, storage_path, original_filename, content_type,
@@ -52,6 +171,8 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'pending'
       )
+      ON CONFLICT (id) DO NOTHING
+      RETURNING id
     `;
     const values = [
       input.id,
@@ -67,12 +188,57 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
       input.participantId?.trim() || null,
     ];
     try {
-      await pool.query(query, values);
-      return true;
+      const res = await this.query(query, values);
+      if (res.rows.length > 0) return true;
+      // Idempotência: se já existir para o mesmo evento (tentativa repetida), confirma sucesso.
+      return await this.checkPhotoExists(input.id, input.invitationSlug);
     } catch (err) {
       console.error('[NeonDatabaseProvider] insertPendingPhoto error:', err);
       return false;
     }
+  }
+
+  async checkPhotoExists(photoId: string, slug: string): Promise<boolean> {
+    try {
+      const res = await this.query(
+        `SELECT 1 FROM wedding_photos WHERE id = $1 AND invitation_slug = $2 LIMIT 1`,
+        [photoId, slug]
+      );
+      return res.rows.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async getUploadIntent(input: {
+    photoId: string;
+    slug: string;
+    bucketName: string;
+  }): Promise<PhotoUploadIntentRecord | null> {
+    const query = `
+      SELECT id, invitation_slug, bucket_name, storage_path, content_type,
+             declared_file_size_bytes, status, created_at, expires_at, consumed_at
+      FROM photo_upload_intents
+      WHERE id = $1
+        AND invitation_slug = $2
+        AND bucket_name = $3
+      LIMIT 1
+    `;
+    const res = await this.query(query, [input.photoId, input.slug, input.bucketName]);
+    if (res.rows.length === 0) return null;
+    const r = res.rows[0];
+    return {
+      photoId: r.id,
+      slug: r.invitation_slug,
+      bucketName: r.bucket_name,
+      storagePath: r.storage_path,
+      contentType: r.content_type,
+      declaredFileSizeBytes: Number(r.declared_file_size_bytes),
+      status: r.status,
+      createdAt: typeof r.created_at === 'object' && r.created_at ? r.created_at.toISOString() : String(r.created_at),
+      expiresAt: typeof r.expires_at === 'object' && r.expires_at ? r.expires_at.toISOString() : String(r.expires_at),
+      consumedAt: r.consumed_at ? (typeof r.consumed_at === 'object' ? r.consumed_at.toISOString() : String(r.consumed_at)) : null,
+    };
   }
 
   async createUploadIntent(input: CreatePhotoUploadIntentRecordInput): Promise<void> {
@@ -85,7 +251,7 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
         $1, $2, $3, $4, $5, $6, 'pending', $7
       )
     `;
-    await pool.query(query, [
+    await this.query(query, [
       input.photoId,
       input.slug,
       input.bucketName,
@@ -97,7 +263,6 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
   }
 
   async consumeUploadIntent(input: ConsumePhotoUploadIntentInput): Promise<PhotoUploadIntentRecord | null> {
-    const pool = getNeonPool();
     const query = `
       UPDATE photo_upload_intents
       SET status = 'consumed', consumed_at = $4
@@ -109,7 +274,7 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
       RETURNING id, invitation_slug, bucket_name, storage_path, content_type,
                 declared_file_size_bytes, status, created_at, expires_at, consumed_at
     `;
-    const res = await pool.query(query, [input.photoId, input.slug, input.bucketName, input.nowIso]);
+    const res = await this.query(query, [input.photoId, input.slug, input.bucketName, input.nowIso]);
     if (res.rows.length === 0) return null;
     const r = res.rows[0];
     return {
@@ -127,11 +292,10 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
   }
 
   async checkApiRateLimit(bucketKey: string, maxRequests: number, windowSeconds: number): Promise<RateLimitCheckResult> {
-    const pool = getNeonPool();
     const query = `
       SELECT check_api_rate_limit($1, $2, $3) AS result
     `;
-    const res = await pool.query(query, [bucketKey, maxRequests, windowSeconds]);
+    const res = await this.query(query, [bucketKey, maxRequests, windowSeconds]);
     if (res.rows.length === 0 || !res.rows[0]?.result) {
       return { allowed: true, remaining: maxRequests, retryAfterSeconds: 0 };
     }
@@ -144,14 +308,13 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
   }
 
   async getLeaderboardPhotos(slug: string): Promise<LeaderboardPhotoRow[]> {
-    const pool = getNeonPool();
     const query = `
       SELECT id, invitation_slug, participant_id, guest_name, challenge_id, created_at, moderation_status
       FROM wedding_photos
       WHERE invitation_slug = $1
         AND participant_id IS NOT NULL
     `;
-    const res = await pool.query(query, [slug]);
+    const res = await this.query(query, [slug]);
     return res.rows.map((r: any) => ({
       id: r.id,
       invitation_slug: r.invitation_slug,
@@ -164,14 +327,13 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
   }
 
   async getParticipantPhotos(slug: string, participantId: string): Promise<LeaderboardPhotoRow[]> {
-    const pool = getNeonPool();
     const query = `
       SELECT id, invitation_slug, participant_id, guest_name, challenge_id, created_at, moderation_status
       FROM wedding_photos
       WHERE invitation_slug = $1
         AND participant_id = $2
     `;
-    const res = await pool.query(query, [slug, participantId]);
+    const res = await this.query(query, [slug, participantId]);
     return res.rows.map((r: any) => ({
       id: r.id,
       invitation_slug: r.invitation_slug,
@@ -184,25 +346,23 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
   }
 
   async updateModerationStatus(id: string, slug: string, status: 'approved' | 'rejected'): Promise<boolean> {
-    const pool = getNeonPool();
     const query = `
       UPDATE wedding_photos
       SET moderation_status = $1
       WHERE id = $2
         AND invitation_slug = $3
     `;
-    const res = await pool.query(query, [status, id, slug]);
+    const res = await this.query(query, [status, id, slug]);
     return (res.rowCount ?? 0) > 0;
   }
   async listGiftReservations(registryKey: string): Promise<GiftReservationRow[]> {
-    const pool = getNeonPool();
     const query = `
       SELECT gift_id, reserved_by, created_at
       FROM edition_gift_reservations
       WHERE registry_key = $1
       ORDER BY created_at ASC
     `;
-    const res = await pool.query(query, [registryKey]);
+    const res = await this.query(query, [registryKey]);
     return res.rows.map((r: any) => ({
       gift_id: r.gift_id,
       reserved_by: r.reserved_by,
@@ -216,11 +376,10 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
     reservedBy: string,
     giftName = ''
   ): Promise<ReserveGiftResult> {
-    const pool = getNeonPool();
     const query = `
       SELECT reserve_edition_gift($1, $2, $3, $4) AS result
     `;
-    const res = await pool.query(query, [registryKey, giftId, reservedBy.trim(), giftName]);
+    const res = await this.query(query, [registryKey, giftId, reservedBy.trim(), giftName]);
     if (res.rows.length === 0 || !res.rows[0]?.result) {
       return { ok: false, error: 'Ocorreu um erro interno ao processar a reserva.' };
     }

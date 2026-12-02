@@ -1,20 +1,28 @@
 import { NextResponse } from "next/server";
+import { resolveMemoriesConfig } from "@lib/memories/config";
+import { requireMemoriesGuestSession } from "@lib/memories/guest-session";
+import { assertSameOriginRequest } from "@lib/memories/request-security";
 import { createMemoryUploadIntent } from "@lib/memories/upload";
 import { STORAGE_WRITE_FROZEN_CODE } from "@lib/memories/storage";
 
 export async function POST(request: Request) {
+  const originCheck = assertSameOriginRequest(request);
+  if (!originCheck.ok) return originCheck.response;
+
   try {
     const body = await request.json();
 
     if (!body || typeof body !== "object") {
-      return NextResponse.json({ success: false, error: "Pedido inválido." }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Pedido inválido." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
     }
 
     const record = body as Record<string, unknown>;
     const slug = typeof record.slug === "string" ? record.slug.trim() : "";
     const fileName = typeof record.fileName === "string" ? record.fileName.trim() : "";
-    // Alguns browsers móveis podem entregar File.type vazio. A camada de upload
-    // já infere o MIME pela extensão, por isso não rejeitamos o pedido aqui.
+    // Alguns browsers móveis entregam File.type vazio. O serviço infere o MIME pela extensão.
     const contentType = typeof record.contentType === "string" ? record.contentType.trim() : "";
     const fileSizeRaw = record.fileSizeBytes;
     const fileSizeBytes = typeof fileSizeRaw === "number" ? fileSizeRaw : Number(fileSizeRaw);
@@ -25,18 +33,39 @@ export async function POST(request: Request) {
     const participantId = typeof record.participantId === "string" ? record.participantId.trim() : undefined;
 
     if (!slug) {
-      return NextResponse.json({ success: false, error: "Convite inválido." }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Convite inválido." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
     }
+
+    const config = resolveMemoriesConfig(slug);
+    if (!config) {
+      return NextResponse.json(
+        { success: false, code: "NOT_FOUND", error: "Convite não encontrado." },
+        { status: 404, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const guestAuth = requireMemoriesGuestSession(request, config.invitationSlug);
+    if (!guestAuth.ok) return guestAuth.response;
+
     if (!fileName) {
-      return NextResponse.json({ success: false, error: "Seleccione um ficheiro." }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Seleccione um ficheiro." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
     }
     if (!Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0) {
-      return NextResponse.json({ success: false, error: "Tamanho de ficheiro inválido." }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Tamanho de ficheiro inválido." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
     }
 
     const result = await createMemoryUploadIntent(
       {
-        slug,
+        slug: config.invitationSlug,
         fileName,
         contentType,
         fileSizeBytes,
@@ -55,25 +84,28 @@ export async function POST(request: Request) {
           ? 503
           : result.code === "RATE_LIMITED"
             ? 429
-            : result.code === "NOT_FOUND"
-              ? 404
-              : 400;
+            : result.code === "EVENT_WINDOW_CLOSED" || result.code === "UPLOADS_DISABLED"
+              ? 403
+              : result.code === "NOT_FOUND"
+                ? 404
+                : 400;
 
-      return NextResponse.json(result, {
-        status,
-        headers:
-          result.code === "RATE_LIMITED" && result.retryAfterSeconds
-            ? { "Retry-After": String(result.retryAfterSeconds) }
-            : undefined,
-      });
+      const headers: Record<string, string> = { "Cache-Control": "no-store" };
+      if (result.code === "RATE_LIMITED" && result.retryAfterSeconds) {
+        headers["Retry-After"] = String(result.retryAfterSeconds);
+      }
+
+      return NextResponse.json(result, { status, headers });
     }
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (error) {
     console.error("POST /api/memories/upload-intent error:", error);
     return NextResponse.json(
       { success: false, error: "Pedido inválido." },
-      { status: 400 }
+      { status: 400, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

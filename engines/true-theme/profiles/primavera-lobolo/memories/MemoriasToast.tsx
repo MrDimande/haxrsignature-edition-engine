@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Camera, Sparkles, X, Trophy } from "lucide-react";
 import type { PublicMemoryItem } from "@lib/jessica-samuel-traditional/memories/gallery";
+import { memoriesFetch } from "@lib/memories/client-session";
 import { MEMORY_CHALLENGES } from "./memorias-challenges";
 
 interface MemoriasToastProps {
@@ -26,7 +27,7 @@ export function MemoriasToast({ slug, refreshTrigger = 0 }: MemoriasToastProps) 
     // Buscar a memória mais recente
     async function checkForRecentMemory() {
       try {
-        const res = await fetch(`/api/memories?slug=${encodeURIComponent(slug)}`);
+        const res = await memoriesFetch(slug, `/api/memories?slug=${encodeURIComponent(slug)}`);
         const data = await res.json();
         if (data.success && Array.isArray(data.memories) && data.memories.length > 0) {
           const latest: PublicMemoryItem = data.memories[0];

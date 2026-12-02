@@ -1,3 +1,5 @@
+import { memoriesFetch } from "@lib/memories/client-session";
+
 export type MemoryUploadOptions = {
   slug: string;
   file: File;
@@ -22,7 +24,7 @@ export async function uploadMemory({
 }: MemoryUploadOptions): Promise<MemoryUploadResult> {
   try {
     // 1. Request Intent
-    const intentRes = await fetch("/api/memories/upload-intent", {
+    const intentRes = await memoriesFetch(slug, "/api/memories/upload-intent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -45,13 +47,17 @@ export async function uploadMemory({
       };
     }
 
-    const { photoId, uploadUrl } = intentData;
+    const { photoId, uploadUrl, resolvedContentType } = intentData;
+    const putContentType =
+      (typeof resolvedContentType === "string" && resolvedContentType) ||
+      file.type ||
+      "image/jpeg";
 
     // 2. Upload direct to Storage (Signed URL)
     const storageRes = await fetch(uploadUrl, {
       method: "PUT",
       headers: {
-        "Content-Type": file.type,
+        "Content-Type": putContentType,
       },
       body: file,
     });
@@ -64,7 +70,7 @@ export async function uploadMemory({
     }
 
     // 3. Complete Upload
-    const completeRes = await fetch("/api/memories/complete", {
+    const completeRes = await memoriesFetch(slug, "/api/memories/complete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

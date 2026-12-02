@@ -121,7 +121,7 @@ A raiz (`/`) da plataforma não expõe nem indexa casais por motivos estritos de
 - **Papel de Menor Privilégio:** Conexões à base de dados limitadas ao papel `edition_runtime`.
 - **Row-Level Security (RLS):** Tabelas operacionais (`photo_upload_intents`, `wedding_photos`, `edition_gift_reservations`) protegidas por políticas de segurança ao nível da linha.
 - **Rate Limiting em Janela Deslizante:** Protecção contra negação de serviço e abuso de custos (*Denial of Wallet*) através de verificação de pedidos por IP e slug (`api_rate_limits` em PostgreSQL), devolvendo `HTTP 429` com cabeçalho `Retry-After`.
-- **Autenticação Administrativa para Moderação:** Rotas de moderação de fotografias (`/api/memories/moderate`) e exportação em lote (`/api/memories/export-zip`) exigem token Bearer secreto (`HAXR_MEMORIES_ADMIN_TOKEN`).
+- **Autenticação Administrativa para Moderação:** Rotas de moderação de fotografias (`/api/memories/moderate`), listagem administrativa (`/api/memories/admin/photos`), classificação (`/api/memories/leaderboard`) e exportação em lote (`/api/memories/export-zip`) exigem token Bearer secreto configurado em `ADMIN_MODERATION_SECRET` (`fail-closed`).
 
 ---
 

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import type { InvitationConfig } from "@data/invitations";
 import type { TrueTheme } from "@theme/true-types";
+import { memoriesFetch } from "@lib/memories/client-session";
 import { PlusMemoriasIntro } from "./PlusMemoriasIntro";
 import { PlusMemoriasChallengeGrid } from "./PlusMemoriasChallengeGrid";
 import { PlusMemoriasProgress } from "./PlusMemoriasProgress";
@@ -67,7 +68,10 @@ export function PlusMemoriasExperience({
 
       // Directiva #6: Reconciliar progresso do servidor com o localStorage no arranque
       if (pId) {
-        fetch(`/api/memories/progress?slug=${encodeURIComponent(config.slug)}&participantId=${encodeURIComponent(pId)}`)
+        memoriesFetch(
+          config.slug,
+          `/api/memories/progress?slug=${encodeURIComponent(config.slug)}&participantId=${encodeURIComponent(pId)}`
+        )
           .then((res) => res.json())
           .then((data) => {
             if (data.success && Array.isArray(data.completedChallengeIds)) {

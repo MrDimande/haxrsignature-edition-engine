@@ -1,5 +1,10 @@
 import { getEditionDatabaseProvider } from "@lib/db";
-import { resolveMemoriesConfig } from "./config";
+import type {
+  AdminMemoryPhotoRow,
+  MemoriesStatusCounts,
+  ModerationStatus,
+} from "@lib/db/types";
+import { getAllowedPublicStatusesForConfig, resolveMemoriesConfig } from "./config";
 import { getMemoriesStorageProvider } from "./storage";
 
 export type PublicMemoryItem = {
@@ -14,42 +19,50 @@ export type PublicMemoryItem = {
   tableId: string | null;
 };
 
-/**
- * Lista memórias públicas para qualquer convite com memories activadas.
- * O `invitation_slug` na DB isola cada evento automaticamente.
- */
-export async function listMemories(slug: string): Promise<PublicMemoryItem[]> {
-  const config = resolveMemoriesConfig(slug);
-  if (!config) return [];
+export type PublicMemoriesPage = {
+  items: PublicMemoryItem[];
+  hasMore: boolean;
+  totalCount: number;
+};
 
-  const db = getEditionDatabaseProvider();
-  if (!db.isConfigured()) return [];
+export type AdminMemoryItem = PublicMemoryItem & {
+  moderationStatus: ModerationStatus;
+  fileSizeBytes: number;
+  originalFilename: string;
+  participantId: string | null;
+};
 
-  const storageSlug = config.invitationSlug;
+async function signMemoryRows(
+  rows: Array<{
+    id: string;
+    caption: string | null;
+    guest_name: string | null;
+    challenge_id: string | null;
+    table_id: string | null;
+    created_at: string;
+    storage_path: string;
+    content_type: string;
+  }>,
+  expiresInSeconds: number
+): Promise<PublicMemoryItem[]> {
+  if (!rows.length) return [];
 
-  let data: any[];
-  try {
-    data = await db.listMemoriesPhotos(storageSlug, 100);
-  } catch (err) {
-    console.error("[listMemories] Erro ao consultar fotos da base de dados:", err);
-    return [];
-  }
-
-  if (!data?.length) return [];
-
-  const results: PublicMemoryItem[] = [];
   const provider = getMemoriesStorageProvider();
+  const results: PublicMemoryItem[] = [];
 
-  for (const row of data) {
+  for (const row of rows) {
     let signedUrl: string | null = null;
     try {
       const signed = await provider.createSignedDownloadUrl({
         storagePath: row.storage_path,
-        expiresInSeconds: config.signedUrlTtlSeconds,
+        expiresInSeconds,
       });
       signedUrl = signed.downloadUrl;
     } catch (e: any) {
-      console.error(`[listMemories] Falha ao gerar URL de leitura para ${row.storage_path}:`, e?.message || e);
+      console.error(
+        `[listMemories] Falha ao gerar URL de leitura para ${row.storage_path}:`,
+        e?.message || e
+      );
       continue;
     }
 
@@ -72,4 +85,140 @@ export async function listMemories(slug: string): Promise<PublicMemoryItem[]> {
   }
 
   return results;
+}
+
+/**
+ * Lista memórias públicas paginadas respeitando estritamente a política de moderação do evento.
+ */
+export async function listMemoriesPage(
+  slug: string,
+  options?: { limit?: number; offset?: number }
+): Promise<PublicMemoriesPage> {
+  const config = resolveMemoriesConfig(slug);
+  if (!config || !config.publicGalleryEnabled) {
+    return { items: [], hasMore: false, totalCount: 0 };
+  }
+
+  const db = getEditionDatabaseProvider();
+  if (!db.isConfigured()) {
+    return { items: [], hasMore: false, totalCount: 0 };
+  }
+
+  const safeLimit = Math.min(Math.max(1, Math.trunc(options?.limit ?? 48)), 100);
+  const safeOffset = Math.max(0, Math.trunc(options?.offset ?? 0));
+  const allowedStatuses = getAllowedPublicStatusesForConfig(config);
+
+  let rows: Awaited<ReturnType<typeof db.listMemoriesPhotos>>;
+  let totalCount = 0;
+
+  try {
+    rows = await db.listMemoriesPhotos(config.invitationSlug, safeLimit + 1, {
+      allowedStatuses,
+      offset: safeOffset,
+    });
+    if (typeof db.countMemoriesPhotos === "function") {
+      totalCount = await db.countMemoriesPhotos(config.invitationSlug, { allowedStatuses });
+    } else {
+      totalCount = safeOffset + rows.length;
+    }
+  } catch (err) {
+    console.error("[listMemories] Erro ao consultar fotos da base de dados:", err);
+    return { items: [], hasMore: false, totalCount: 0 };
+  }
+
+  const hasMore = rows.length > safeLimit;
+  const pageRows = hasMore ? rows.slice(0, safeLimit) : rows;
+  const items = await signMemoryRows(pageRows, config.signedUrlTtlSeconds);
+
+  return {
+    items,
+    hasMore,
+    totalCount: Math.max(totalCount, safeOffset + items.length),
+  };
+}
+
+/**
+ * Lista memórias públicas para um convite com isolamento estrito por `invitation_slug`
+ * e filtragem server-side de moderação.
+ */
+export async function listMemories(
+  slug: string,
+  options?: { limit?: number; offset?: number }
+): Promise<PublicMemoryItem[]> {
+  const page = await listMemoriesPage(slug, {
+    limit: options?.limit ?? 100,
+    offset: options?.offset ?? 0,
+  });
+  return page.items;
+}
+
+/**
+ * Listagem administrativa completa (pendentes, aprovadas e ocultadas) com contagens.
+ */
+export async function listAdminMemories(
+  slug: string,
+  options?: { status?: ModerationStatus | "all"; limit?: number; offset?: number }
+): Promise<{
+  success: boolean;
+  error?: string;
+  items?: AdminMemoryItem[];
+  counts?: MemoriesStatusCounts;
+}> {
+  const config = resolveMemoriesConfig(slug);
+  if (!config) {
+    return { success: false, error: "Convite não encontrado." };
+  }
+
+  const db = getEditionDatabaseProvider();
+  if (!db.isConfigured()) {
+    return { success: false, error: "Serviço indisponível." };
+  }
+
+  if (typeof db.listMemoriesPhotosForAdmin !== "function") {
+    return { success: false, error: "Listagem administrativa não suportada pelo provider." };
+  }
+
+  const rows: AdminMemoryPhotoRow[] = await db.listMemoriesPhotosForAdmin(
+    config.invitationSlug,
+    options
+  );
+  const counts: MemoriesStatusCounts =
+    typeof db.countMemoriesByStatus === "function"
+      ? await db.countMemoriesByStatus(config.invitationSlug)
+      : { pending: 0, approved: 0, rejected: 0, total: rows.length };
+
+  const provider = getMemoriesStorageProvider();
+  const items: AdminMemoryItem[] = [];
+
+  for (const row of rows) {
+    let signedUrl = "";
+    try {
+      const signed = await provider.createSignedDownloadUrl({
+        storagePath: row.storage_path,
+        expiresInSeconds: config.signedUrlTtlSeconds,
+      });
+      signedUrl = signed.downloadUrl;
+    } catch {
+      signedUrl = "";
+    }
+
+    const contentType = row.content_type?.trim() || "image/jpeg";
+    items.push({
+      id: row.id,
+      signedUrl,
+      createdAt: row.created_at,
+      contentType,
+      kind: contentType.startsWith("video/") ? "video" : "image",
+      caption: row.caption,
+      guestName: row.guest_name,
+      challengeId: row.challenge_id,
+      tableId: row.table_id,
+      moderationStatus: row.moderation_status,
+      fileSizeBytes: row.file_size_bytes,
+      originalFilename: row.original_filename,
+      participantId: row.participant_id,
+    });
+  }
+
+  return { success: true, items, counts };
 }

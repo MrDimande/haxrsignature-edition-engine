@@ -1,3 +1,5 @@
+import { memoriesFetch } from "@lib/memories/client-session";
+
 /**
  * Plus Memories — Upload client
  * Reutiliza as mesmas API routes genéricas (/api/memories/*).
@@ -28,8 +30,8 @@ export async function uploadPlusMemory({
   participantId,
 }: MemoryUploadOptions): Promise<MemoryUploadResult> {
   try {
-    // 1. Request Intent
-    const intentRes = await fetch("/api/memories/upload-intent", {
+    // 1. Request Intent (com sessão do evento)
+    const intentRes = await memoriesFetch(slug, "/api/memories/upload-intent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -53,13 +55,17 @@ export async function uploadPlusMemory({
       };
     }
 
-    const { photoId, uploadUrl } = intentData;
+    const { photoId, uploadUrl, resolvedContentType } = intentData;
+    const putContentType =
+      (typeof resolvedContentType === "string" && resolvedContentType) ||
+      file.type ||
+      "image/jpeg";
 
     // 2. Upload direct to Storage (Signed URL)
     const storageRes = await fetch(uploadUrl, {
       method: "PUT",
       headers: {
-        "Content-Type": file.type,
+        "Content-Type": putContentType,
       },
       body: file,
     });
@@ -72,7 +78,7 @@ export async function uploadPlusMemory({
     }
 
     // 3. Complete Upload
-    const completeRes = await fetch("/api/memories/complete", {
+    const completeRes = await memoriesFetch(slug, "/api/memories/complete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
