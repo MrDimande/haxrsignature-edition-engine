@@ -87,8 +87,8 @@ export interface BabyAyllaEventDetails {
 export const BABY_AYLLA_EVENT: BabyAyllaEventDetails = {
   name: "Baby Aylla",
   celebrant: "Aylla",
-  fullName: "Aylla Nunurai",
-  familyName: "Nunurai",
+  fullName: "Aylla Ramos",
+  familyName: "Ramos",
   experienceName: "AYLLA — ÉDITION ROSE",
   collection: "Dior Collection Rosa",
   narrativeSignature: "Une rose à son nom — Uma rosa com o seu nome",
@@ -111,18 +111,14 @@ export const BABY_AYLLA_EVENT: BabyAyllaEventDetails = {
     mapsUrl: "https://www.google.com/maps/search/?api=1&query=Vila+do+Mar+Eventos+Maputo",
   },
   dressCode: {
-    isConfirmed: false,
-    title: "Dior Collection Rosa · Guia de Estilo",
-    subtitle: "A subtileza dos tons poudré e tecidos nobres",
+    isConfirmed: true,
+    title: "Branco e marfim",
+    subtitle: "Orientação de vestuário",
     description:
-      "Uma celebração inspirada na pureza e no romantismo de uma maison clássica. Convidamos os nossos convidados a vestir tons delicados e luminosos de Rose Poudré, Marfim, Creme ou Champagne suave, transmitindo suavidade e bom gosto.",
+      "Pedimos aos nossos convidados que vistam branco ou marfim. O rosa fica reservado à Aylla e aos seus pais.",
     swatches: [
-      { name: "Rose Poudré", hex: "#ECCBC0" },
-      { name: "Blush Satin", hex: "#D4958A" },
-      { name: "Pearl Ivory", hex: "#FBF8F5" },
-      { name: "Antique Rose", hex: "#C49994" },
-      { name: "Champagne Suave", hex: "#DFBA73" },
-      { name: "Couture Ink", hex: "#4A3B39" },
+      { name: "Branco", hex: "#FFFFFF" },
+      { name: "Marfim", hex: "#F3E8D4" },
     ],
   },
   chapters: [

@@ -1,20 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { HaxrAuthorshipMeta } from "@lib/brand/HaxrAuthorshipMeta";
 import { buildRootMetadata } from "@lib/brand/authorship";
 import "./globals.css";
 
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
+const cormorant = localFont({
+  src: "./fonts/cormorant-garamond.woff2",
   variable: "--font-display",
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "./fonts/inter.woff2",
   variable: "--font-body",
-  weight: ["300", "400", "500"],
+  weight: "300 500",
   display: "swap",
 });
 

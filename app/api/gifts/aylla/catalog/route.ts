@@ -18,6 +18,25 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type PublishedCatalog = {
+  categories: { id: string; title: string; lead: string }[];
+  items: { id: string; categoryId: string; name: string; description: string; imageUrl: string | null; imageAlt: string }[];
+};
+
+function projectEditorialCatalog(catalog: PublishedCatalog | null | undefined) {
+  if (!catalog) return {
+    categories: BABY_AYLLA_EDITORIAL_CATEGORIES,
+    editorialItems: getBabyAyllaEditorialGalleryItems(),
+  };
+  return {
+    categories: catalog.categories,
+    editorialItems: catalog.items.map(({ id, categoryId, name, description, imageUrl, imageAlt }) => ({
+      id, name, description, imageUrl, imageAlt, category: categoryId,
+      priority: categoryId === "cantinho-dos-sonhos" ? "high" as const : "standard" as const,
+    })),
+  };
+}
+
 type CoreAvailabilityItem = {
   itemId: string;
   familyApproved: boolean;
@@ -73,7 +92,7 @@ function getSessionTokenFromRequest(request: Request): string | null {
 export async function GET(request: Request) {
   const startedAt = Date.now();
   const requestId = getOrCreateAyllaRequestId(request);
-  const editorialItems = getBabyAyllaEditorialGalleryItems();
+  const fallback = projectEditorialCatalog(null);
   const operational = isAyllaEditionRegistryOperational();
   const testActivation = isAyllaEditionTestActivationEnabled();
   const realDeliveryStaging = isAyllaEditionRealDeliveryStagingEnabled();
@@ -81,14 +100,25 @@ export async function GET(request: Request) {
   logEditionAyllaTrace(requestId, "edition_route_enter", { route: "catalog", operational });
 
   if (!operational) {
+    const result = process.env.HAXR_GIFT_CATALOG_V3_ENABLED === "true"
+      ? await callCoreGiftApi<{ catalog?: PublishedCatalog | null }>({
+          method: "POST", path: "/api/v1/edition/gifts/aylla/catalog", requestId,
+          signal: request.signal, body: { editorialOnly: true },
+        })
+      : null;
+    if (result && !result.ok) {
+      return jsonWithAyllaRequestId(
+        { success: false, registryEnabled: false, editorialUnavailable: true, error: humanizeAyllaError(result.code, result.error) },
+        { status: 503 }, requestId,
+      );
+    }
     return jsonWithAyllaRequestId(
       {
         success: true,
         registryEnabled: false,
         testActivation: false,
         otpChannels: { email: true, phone: false },
-        categories: BABY_AYLLA_EDITORIAL_CATEGORIES,
-        editorialItems,
+        ...projectEditorialCatalog(result?.data.catalog),
         inventoryItems: [],
         stagingTestItems: [],
         myReservations: [],
@@ -110,6 +140,7 @@ export async function GET(request: Request) {
     callCoreGiftApi<{
       success: boolean;
       registryEnabled: boolean;
+      catalog?: PublishedCatalog | null;
       otpChannels?: { email: boolean; phone: boolean };
       items: CoreAvailabilityItem[];
       myReservations: CoreReservationSummary[];
@@ -149,8 +180,7 @@ export async function GET(request: Request) {
         registryEnabled: true,
         testActivation,
         otpChannels: { email: true, phone: false },
-        categories: BABY_AYLLA_EDITORIAL_CATEGORIES,
-        editorialItems,
+        ...(process.env.HAXR_GIFT_CATALOG_V3_ENABLED === "true" ? { editorialUnavailable: true } : fallback),
         inventoryItems: [],
         stagingTestItems: [],
         myReservations: [],
@@ -163,6 +193,7 @@ export async function GET(request: Request) {
     );
   }
 
+  const { categories, editorialItems } = projectEditorialCatalog(catalogResult.data.catalog);
   const coreItems = catalogResult.data.items ?? [];
   const editorialIds = new Set(editorialItems.map((item) => item.id));
 
@@ -208,7 +239,7 @@ export async function GET(request: Request) {
       registryEnabled: Boolean(catalogResult.data.registryEnabled),
       testActivation,
       otpChannels: catalogResult.data.otpChannels ?? { email: true, phone: false },
-      categories: BABY_AYLLA_EDITORIAL_CATEGORIES,
+      categories,
       editorialItems,
       inventoryItems: coreItems.filter((item) => editorialIds.has(item.itemId)),
       stagingTestItems,

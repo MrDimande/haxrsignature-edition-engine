@@ -31,6 +31,21 @@
 
 .photoMount { position: relative; overflow: hidden; background: #eadfd1; }
 .photo { display: block; width: 100%; height: auto; object-fit: contain; }
+.print.prologue {
+  width: min(100%, 370px);
+  margin: 0 auto clamp(64px, 8vw, 96px);
+  padding: 7px 7px 0;
+  background: #fffaf1;
+}
+.prologueCaption {
+  padding: 14px 8px 16px;
+  color: #77554b;
+  font-size: clamp(15px, 2.2vw, 17px);
+  line-height: 1.55;
+  font-style: italic;
+  text-align: center;
+  text-wrap: balance;
+}
 .printSignature { display: block; margin: 10px 3px 3px; text-align: right; font-size: 24px; line-height: 1.4; color: #9b7d6c; }
 .bow { position: absolute; top: -36px; left: -11px; width: 116px; height: 116px; filter: drop-shadow(0 3px 3px rgba(95,58,47,.17)); pointer-events: none; }
 .bowImage { object-fit: contain; }

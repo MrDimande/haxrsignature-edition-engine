@@ -5,6 +5,7 @@ import {
   getEditionSiteUrl,
   getProxyTimeoutMs,
 } from "@lib/control-plane/config";
+import { applyCoreProtectionBypassHeader } from "@lib/control-plane/vercel-protection-bypass";
 import { logEditionAyllaTrace } from "@lib/aylla/gifts/trace";
 
 export interface CoreFetchOptions {
@@ -95,16 +96,20 @@ export async function callCoreGiftApi<T = unknown>(
   });
 
   try {
+    const headers: Record<string, string> = {
+      "content-type": "application/json",
+      authorization: `Bearer ${secret}`,
+      "x-haxr-edition-proxy": secret,
+      "x-haxr-proxy-origin": getEditionSiteUrl(),
+      "x-request-id": requestId,
+    };
+    // Preview-only: Vercel Deployment Protection bypass (never replaces HAXR proxy auth).
+    applyCoreProtectionBypassHeader(headers, baseUrl);
+
     const response = await raceWithDeadline(
       fetch(url, {
         method: options.method,
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${secret}`,
-          "x-haxr-edition-proxy": secret,
-          "x-haxr-proxy-origin": getEditionSiteUrl(),
-          "x-request-id": requestId,
-        },
+        headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
         signal: controller.signal,
       }),

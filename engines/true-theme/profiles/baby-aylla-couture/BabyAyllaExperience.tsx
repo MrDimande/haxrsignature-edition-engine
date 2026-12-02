@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import "./baby-aylla.css";
+import { ayllaFontVariables } from "./aylla-fonts";
 import { useExperience } from "../../context";
 import { BabyAyllaAudioControl } from "./BabyAyllaAudioControl";
 
@@ -99,7 +100,7 @@ export function BabyAyllaExperience() {
 
   return (
     <div
-      className="baby-aylla-root relative w-full overflow-x-clip min-h-screen text-[#4A3B39] bg-[#FBF8F5]"
+      className={`baby-aylla-root relative w-full overflow-x-clip min-h-screen text-[#4A3B39] bg-[#FBF8F5] ${ayllaFontVariables}`}
       data-render-profile="baby-aylla-couture"
     >
       {/* 1. Cover Gate */}
@@ -133,11 +134,11 @@ export function BabyAyllaExperience() {
         {/* Section 06: Dress Code */}
         <BabyAyllaDressCode />
 
-        {/* Section 07: Gift Registry — inspiration only until family activation */}
-        <BabyAyllaGifts />
-
-        {/* Section 08: RSVP */}
+        {/* Section 07: RSVP */}
         <BabyAyllaRsvp />
+
+        {/* Section 08: Gift Registry */}
+        <BabyAyllaGifts />
 
         {/* Section 10: Footer */}
         <BabyAyllaFooter />
