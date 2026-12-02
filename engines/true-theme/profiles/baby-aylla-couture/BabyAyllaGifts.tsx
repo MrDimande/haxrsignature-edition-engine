@@ -830,7 +830,7 @@ export function BabyAyllaGifts() {
                 const isMine = reservedByMeItemIds.has(gift.id);
                 const isReservable = Boolean(registryEnabled && avail?.reservable);
                 const isDepleted = Boolean(
-                  registryEnabled && avail && !avail.reservable && avail.approvedQuantity !== null
+                  registryEnabled && avail?.enabled && avail.approvedQuantity !== null && avail.remainingQuantity === 0
                 );
 
                 return (
@@ -900,11 +900,7 @@ export function BabyAyllaGifts() {
                         <p className={ui.cardEditorialNote}>
                           Todos os mimos desta edição já receberam carinho.
                         </p>
-                      ) : (
-                        <p className={ui.cardEditorialNote}>
-                          Quantidades e especificações a confirmar pela família.
-                        </p>
-                      )}
+                      ) : null}
                     </div>
                   </article>
                 );
@@ -913,11 +909,11 @@ export function BabyAyllaGifts() {
           )}
         </div>
 
-        <p className={styles.giftEligibility} role="status">
-          {registryEnabled
-            ? "As reservas ficam protegidas pelo seu convite confirmado, sem pagamentos na plataforma."
-            : presentation.message}
-        </p>
+        {registryEnabled && (
+          <p className={styles.giftEligibility} role="status">
+            As reservas ficam protegidas pelo seu convite confirmado, sem pagamentos na plataforma.
+          </p>
+        )}
       </CoutureReveal>
 
       {modalState.kind !== "closed" && (

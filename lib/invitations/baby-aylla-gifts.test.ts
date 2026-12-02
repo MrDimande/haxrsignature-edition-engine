@@ -191,7 +191,7 @@ describe("Baby Aylla Gift Registry — Phase A safety contract", () => {
     assert.deepEqual(resolveBabyAyllaGiftPresentation({ invitationStatus: "draft" }), {
       mode: "inspiration",
       canReserve: false,
-      message: "A reserva fica disponível depois da confirmação de presença e validação do contacto.",
+      message: "Podes consultar a lista de presentes. As reservas ainda estão encerradas.",
     });
   });
 });
