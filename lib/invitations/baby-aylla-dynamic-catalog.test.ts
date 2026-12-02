@@ -33,3 +33,37 @@ test("uses published Core metadata for a new item with the reservation functiona
   assert.deepEqual(body.inventoryItems, []);
   assert.deepEqual(body.myReservations, []);
 });
+
+test("sends Vercel protection bypass header only in Preview for vercel.app Core hosts", async (t) => {
+  const envNames = [
+    "HAXR_GIFT_CATALOG_V3_ENABLED",
+    "HAXR_CORE_API_BASE_URL",
+    "HAXR_AYLLA_GIFT_PROXY_SECRET",
+    "HAXR_CORE_VERCEL_BYPASS_SECRET",
+    "VERCEL_ENV",
+  ];
+  const original = new Map(envNames.map((name) => [name, process.env[name]]));
+  t.after(() => {
+    for (const [name, value] of original) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  });
+  process.env.HAXR_GIFT_CATALOG_V3_ENABLED = "true";
+  process.env.HAXR_CORE_API_BASE_URL = "https://core-preview-example.vercel.app";
+  process.env.HAXR_AYLLA_GIFT_PROXY_SECRET = "synthetic-catalog-test";
+  process.env.HAXR_CORE_VERCEL_BYPASS_SECRET = "synthetic-bypass-token";
+  process.env.VERCEL_ENV = "preview";
+
+  const seenBypass: (string | null)[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: RequestInfo | URL, init: RequestInit) => {
+    seenBypass.push(new Headers(init.headers).get("x-vercel-protection-bypass"));
+    return Response.json({ registryEnabled: false, items: [], catalog: { categories: [], items: [] } });
+  });
+
+  const previewResponse = await GET(new Request("http://localhost/api/gifts/aylla/catalog"));
+  assert.equal(previewResponse.status, 200);
+
+  process.env.VERCEL_ENV = "production";
+  const prodResponse = await GET(new Request("http://localhost/api/gifts/aylla/catalog"));
+  assert.equal(prodResponse.status, 200);
+
+  assert.deepEqual(seenBypass, ["synthetic-bypass-token", null]);
+});
