@@ -6,10 +6,9 @@ describe("Aylla family portrait delivery", () => {
   const keys = [
     "VERCEL_ENV",
     "NEXT_PUBLIC_AYLLA_FAMILY_PORTRAIT_ENABLED",
-    "CLOUDFLARE_R2_ACCESS_KEY_ID",
-    "CLOUDFLARE_R2_SECRET_ACCESS_KEY",
-    "CLOUDFLARE_R2_ENDPOINT",
-    "CLOUDFLARE_R2_BUCKET_NAME",
+    "AYLLA_PORTRAIT_R2_ACCESS_KEY_ID",
+    "AYLLA_PORTRAIT_R2_SECRET_ACCESS_KEY",
+    "AYLLA_PORTRAIT_R2_ENDPOINT",
   ] as const;
   const initial = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
 
@@ -32,10 +31,9 @@ describe("Aylla family portrait delivery", () => {
   it("signs only the approved object in production and makes the redirect non-cacheable", async () => {
     process.env.VERCEL_ENV = "production";
     process.env.NEXT_PUBLIC_AYLLA_FAMILY_PORTRAIT_ENABLED = "true";
-    process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = "test-not-a-real-key";
-    process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = "test-not-a-real-secret";
-    process.env.CLOUDFLARE_R2_ENDPOINT = "https://example.r2.cloudflarestorage.com";
-    process.env.CLOUDFLARE_R2_BUCKET_NAME = "unused-default-bucket";
+    process.env.AYLLA_PORTRAIT_R2_ACCESS_KEY_ID = "test-not-a-real-key";
+    process.env.AYLLA_PORTRAIT_R2_SECRET_ACCESS_KEY = "test-not-a-real-secret";
+    process.env.AYLLA_PORTRAIT_R2_ENDPOINT = "https://example.r2.cloudflarestorage.com";
 
     const response = await GET();
     assert.equal(response.status, 307);

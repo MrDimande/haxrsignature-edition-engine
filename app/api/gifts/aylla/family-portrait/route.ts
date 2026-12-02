@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  R2MemoriesStorageProvider,
-  resolveR2ConfigFromEnv,
-} from "@lib/memories/storage/r2-provider";
+import { R2MemoriesStorageProvider } from "@lib/memories/storage/r2-provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,8 +16,16 @@ export async function GET() {
   }
 
   try {
+    const accessKeyId = process.env.AYLLA_PORTRAIT_R2_ACCESS_KEY_ID?.trim();
+    const secretAccessKey = process.env.AYLLA_PORTRAIT_R2_SECRET_ACCESS_KEY?.trim();
+    const endpoint = process.env.AYLLA_PORTRAIT_R2_ENDPOINT?.trim();
+    if (!accessKeyId || !secretAccessKey || !endpoint) {
+      return new Response(null, { status: 503, headers });
+    }
     const storage = new R2MemoriesStorageProvider({
-      ...resolveR2ConfigFromEnv(),
+      accessKeyId,
+      secretAccessKey,
+      endpoint,
       bucketName: "haxr-private-uploads",
     });
     const { downloadUrl } = await storage.createSignedDownloadUrl({
