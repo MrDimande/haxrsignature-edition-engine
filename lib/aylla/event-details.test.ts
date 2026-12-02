@@ -3,6 +3,13 @@ import { describe, it } from "node:test";
 import { BABY_AYLLA_EVENT } from "./event-details";
 
 describe("Baby Aylla — Event Details & Contract", () => {
+  it("lists only white and ivory as confirmed guest attire", () => {
+    const { dressCode } = BABY_AYLLA_EVENT;
+    assert.equal(dressCode.isConfirmed, true);
+    assert.deepEqual(dressCode.swatches.map(({ name }) => name), ["Branco", "Marfim"]);
+    assert.match(dressCode.description, /O rosa fica reservado à Aylla e aos seus pais\./);
+  });
+
   it("has exact canonical date of 2027-01-23 (Sábado)", () => {
     assert.equal(BABY_AYLLA_EVENT.eventDateIso, "2027-01-23");
     assert.equal(BABY_AYLLA_EVENT.eventDayOfWeek, "Sábado");
@@ -15,10 +22,11 @@ describe("Baby Aylla — Event Details & Contract", () => {
     assert.equal(BABY_AYLLA_EVENT.time.startIso, "2027-01-23T11:00:00+02:00");
     assert.equal(BABY_AYLLA_EVENT.venue.isConfirmed, true);
     assert.equal(BABY_AYLLA_EVENT.venue.name, "Vila do Mar Eventos");
-    assert.equal(BABY_AYLLA_EVENT.dressCode.isConfirmed, false);
   });
 
   it("has approved editorial narrative matching the creative brief", () => {
+    assert.equal(BABY_AYLLA_EVENT.fullName, "Aylla Ramos");
+    assert.equal(BABY_AYLLA_EVENT.familyName, "Ramos");
     assert.equal(BABY_AYLLA_EVENT.editorial.coverEyebrow, "CONVITE DIGITAL");
     assert.equal(BABY_AYLLA_EVENT.editorial.titlePart1, "BABY");
     assert.equal(BABY_AYLLA_EVENT.editorial.titlePart2, "Aylla");

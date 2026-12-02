@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { motion } from "motion/react";
 import { BABY_AYLLA_EVENT } from "@lib/aylla/event-details";
 import styles from "./BabyAyllaStory.module.css";
@@ -62,6 +62,9 @@ function AlbumChapter({ chapter, variant, width, height, note }: AlbumChapterPro
 export function BabyAyllaStory() {
   const { chapters, editorial } = BABY_AYLLA_EVENT;
   const ribbonId = useId();
+  const [showPortrait, setShowPortrait] = useState(
+    process.env.NEXT_PUBLIC_AYLLA_FAMILY_PORTRAIT_ENABLED === "true",
+  );
 
   return (
     <section id="historia" data-family-album aria-labelledby="aylla-album-title" className={styles.story}>
@@ -69,6 +72,23 @@ export function BabyAyllaStory() {
         <Image src="/images/baby-aylla/silk-drape-bg.webp" alt="" fill sizes="100vw" quality={90} className={styles.entrySilk} />
         <span className={styles.entryThread} />
       </div>
+      {showPortrait && (
+        <figure className={`${styles.print} ${styles.prologue}`}>
+          <Image
+            src="/api/gifts/aylla/family-portrait"
+            alt="Os pais da Aylla juntos, à espera do seu nascimento"
+            width={1024}
+            height={1280}
+            className={styles.photo}
+            unoptimized
+            referrerPolicy="no-referrer"
+            onError={() => setShowPortrait(false)}
+          />
+          <figcaption className={`aylla-font-serif ${styles.prologueCaption}`}>
+            Antes de te conhecermos, já te amávamos.
+          </figcaption>
+        </figure>
+      )}
       <header className={styles.header}>
         <h2 id="aylla-album-title" className={`aylla-font-serif ${styles.title}`}>{editorial.storyTitle}</h2>
         <p className={`aylla-font-serif ${styles.lead}`}>{editorial.storyLead}</p>
@@ -93,10 +113,10 @@ export function BabyAyllaStory() {
         <svg viewBox="0 0 640 110" fill="none" className={styles.bridgeRibbon}>
           <defs>
             <linearGradient id={ribbonId} x1="290" y1="20" x2="320" y2="88" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#AC776B" />
-              <stop offset="0.3" stopColor="#EAC6B4" />
-              <stop offset="0.55" stopColor="#F7DFCD" />
-              <stop offset="1" stopColor="#BB8875" />
+              <stop stopColor="var(--aylla-ribbon-rose)" />
+              <stop offset="0.3" stopColor="var(--aylla-ribbon-satin)" />
+              <stop offset="0.55" stopColor="var(--aylla-ribbon-light)" />
+              <stop offset="1" stopColor="var(--aylla-ribbon-rose)" />
             </linearGradient>
           </defs>
           <path d="M26 66C119 20 212 23 306 57C399 90 493 87 614 32L617 47C496 103 396 104 302 72C209 40 121 36 31 81Z" fill={`url(#${ribbonId})`} />

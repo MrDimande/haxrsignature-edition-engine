@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Feather,
   Gift,
   Heart,
@@ -47,18 +49,22 @@ type StagingTestItem = {
   id: string;
   name: string;
   description: string;
-  category: (typeof BABY_AYLLA_EDITORIAL_CATEGORIES)[number]["id"];
+  category: string;
   priority: "high" | "standard";
   syntheticStaging: true;
   availability: AvailabilityItem;
 };
 
+type EditorialCategory = { id: string; title: string; lead: string };
+
 type DisplayGiftItem = {
   id: string;
   name: string;
   description: string;
-  category: (typeof BABY_AYLLA_EDITORIAL_CATEGORIES)[number]["id"];
+  category: string;
   priority: "high" | "standard";
+  imageUrl?: string | null;
+  imageAlt?: string;
   syntheticStaging?: boolean;
   availability?: AvailabilityItem;
 };
@@ -71,6 +77,9 @@ type CatalogPayload = {
     email: boolean;
     phone: boolean;
   };
+  editorialUnavailable?: boolean;
+  categories?: EditorialCategory[];
+  editorialItems?: DisplayGiftItem[];
   inventoryItems: AvailabilityItem[];
   stagingTestItems: StagingTestItem[];
   myReservations: MyReservation[];
@@ -112,10 +121,12 @@ function applyLocalAvailabilityReserve(item: AvailabilityItem, qty: number): Ava
 }
 
 export function BabyAyllaGifts() {
-  const [selectedCategory, setSelectedCategory] = useState(
+  const [selectedCategory, setSelectedCategory] = useState<string>(
     BABY_AYLLA_EDITORIAL_CATEGORIES[0].id
   );
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [categories, setCategories] = useState<readonly EditorialCategory[]>(BABY_AYLLA_EDITORIAL_CATEGORIES);
+  const [editorialItems, setEditorialItems] = useState<readonly DisplayGiftItem[]>(INITIAL_EDITORIAL_ITEMS);
 
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -145,6 +156,7 @@ export function BabyAyllaGifts() {
 
   const dialogHeadingId = useId();
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
+  const catalogRequested = useRef(false);
 
   const presentation = resolveBabyAyllaGiftPresentation({
     invitationStatus: "draft",
@@ -164,7 +176,14 @@ export function BabyAyllaGifts() {
 
       const data = (await response.json()) as CatalogPayload;
 
-      setRegistryEnabled(Boolean(data.registryEnabled));
+      setRegistryEnabled(response.ok && data.success && Boolean(data.registryEnabled));
+      if (response.ok && data.success && data.categories && data.editorialItems) {
+        setCategories(data.categories);
+        setEditorialItems(data.editorialItems);
+      } else if (data.editorialUnavailable) {
+        setCategories([]);
+        setEditorialItems([]);
+      }
       if (data.otpChannels) {
         setOtpChannels({
           email: Boolean(data.otpChannels.email),
@@ -196,10 +215,6 @@ export function BabyAyllaGifts() {
   }, []);
 
   useEffect(() => {
-    void fetchCatalog();
-  }, [fetchCatalog]);
-
-  useEffect(() => {
     if (modalState.kind === "closed") return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -220,7 +235,7 @@ export function BabyAyllaGifts() {
   }, [inventoryItems]);
 
   const allDisplayItems = useMemo<DisplayGiftItem[]>(() => {
-    const editorialMapped: DisplayGiftItem[] = INITIAL_EDITORIAL_ITEMS.map((item) => ({
+    const editorialMapped: DisplayGiftItem[] = editorialItems.map((item) => ({
       ...item,
       availability: inventoryById.get(item.id),
     }));
@@ -234,7 +249,7 @@ export function BabyAyllaGifts() {
       availability: item.availability,
     }));
     return [...stagingMapped, ...editorialMapped];
-  }, [inventoryById, stagingTestItems]);
+  }, [editorialItems, inventoryById, stagingTestItems]);
 
   const giftTitleById = useMemo(() => {
     const map = new Map<string, string>();
@@ -263,8 +278,8 @@ export function BabyAyllaGifts() {
   );
 
   const selectedCategoryMeta =
-    BABY_AYLLA_EDITORIAL_CATEGORIES.find((category) => category.id === selectedCategory) ??
-    BABY_AYLLA_EDITORIAL_CATEGORIES[0];
+    categories.find((category) => category.id === selectedCategory) ?? categories[0] ??
+    { id: "empty", title: "Pequenos Mimos", lead: "O catálogo está em preparação." };
 
   const categoryItems = useMemo(() => {
     const items = allDisplayItems.filter((item) => item.category === selectedCategoryMeta.id);
@@ -578,10 +593,32 @@ export function BabyAyllaGifts() {
           Pequenos Mimos para Aylla
         </h2>
         <p className={`aylla-font-serif ${styles.sectionLead}`}>
-          Uma colecção delicada, em curadoria pela família, para acompanhar os seus primeiros sonhos.
+          Se desejar mimar a Aylla, a família reuniu algumas sugestões para os seus primeiros sonhos.
         </p>
       </header>
 
+      <details
+        className={styles.giftDisclosure}
+        onToggle={(event) => {
+          if (event.currentTarget.open && !catalogRequested.current) {
+            catalogRequested.current = true;
+            void fetchCatalog();
+          }
+        }}
+      >
+        <summary className={`aylla-font-serif ${styles.giftDisclosureTrigger}`}>
+          <Image
+            className={styles.giftDisclosureBow}
+            src="/images/baby-aylla/satin-bow-hero.png"
+            alt=""
+            width={80}
+            height={80}
+            sizes="80px"
+          />
+          <span className={styles.giftDisclosureOpen}>Mimar a Aylla</span>
+          <span className={styles.giftDisclosureClose}>Recolher a lista</span>
+          <ChevronDown className={styles.giftDisclosureChevron} size={15} aria-hidden="true" />
+        </summary>
       <CoutureReveal className={`${styles.giftAtelier} ${ui.atelierWide}`}>
         <p className={styles.giftOverline}>HAXR GIFT REGISTRY™ · ÉDITION ROSE</p>
 
@@ -747,12 +784,22 @@ export function BabyAyllaGifts() {
           </div>
         )}
 
+        {loadingCatalog && (
+          <div className={ui.skeletonGrid} role="status" aria-label="A carregar lista de mimos">
+            <div className={ui.skeletonCard} />
+            <div className={ui.skeletonCard} />
+            <div className={ui.skeletonCard} />
+          </div>
+        )}
+
+        {!loadingCatalog && (
+        <>
         <div
           className={styles.giftTabs}
           role="tablist"
           aria-label="Categorias de presentes"
         >
-          {BABY_AYLLA_EDITORIAL_CATEGORIES.map((category) => {
+          {categories.map((category) => {
             const count = allDisplayItems.filter((item) => item.category === category.id).length;
             const isSelected = selectedCategoryMeta.id === category.id;
             return (
@@ -801,20 +848,13 @@ export function BabyAyllaGifts() {
             </div>
           )}
 
-          {loadingCatalog ? (
-            <div className={ui.skeletonGrid} aria-label="A carregar lista de mimos">
-              <div className={ui.skeletonCard} />
-              <div className={ui.skeletonCard} />
-              <div className={ui.skeletonCard} />
-            </div>
-          ) : (
             <div className={ui.grid}>
               {categoryItems.map((gift) => {
                 const avail = gift.availability;
                 const isMine = reservedByMeItemIds.has(gift.id);
                 const isReservable = Boolean(registryEnabled && avail?.reservable);
                 const isDepleted = Boolean(
-                  registryEnabled && avail && !avail.reservable && avail.approvedQuantity !== null
+                  registryEnabled && avail?.enabled && avail.approvedQuantity !== null && avail.remainingQuantity === 0
                 );
 
                 return (
@@ -857,6 +897,11 @@ export function BabyAyllaGifts() {
                         )}
                       </div>
 
+                      {gift.imageUrl?.startsWith("https://") && (
+                        // R2 signs only the image approved for this published gift.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className={ui.giftPhoto} src={gift.imageUrl} alt={gift.imageAlt ?? ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                      )}
                       <h3 className={`aylla-font-serif ${ui.cardTitle}`} style={{ marginTop: 12 }}>
                         {gift.name}
                       </h3>
@@ -879,25 +924,23 @@ export function BabyAyllaGifts() {
                         <p className={ui.cardEditorialNote}>
                           Todos os mimos desta edição já receberam carinho.
                         </p>
-                      ) : (
-                        <p className={ui.cardEditorialNote}>
-                          Quantidades e especificações a confirmar pela família.
-                        </p>
-                      )}
+                      ) : null}
                     </div>
                   </article>
                 );
               })}
             </div>
-          )}
         </div>
+        </>
+        )}
 
-        <p className={styles.giftEligibility} role="status">
-          {registryEnabled
-            ? "As reservas ficam protegidas pelo seu convite confirmado, sem pagamentos na plataforma."
-            : presentation.message}
-        </p>
+        {registryEnabled && (
+          <p className={styles.giftEligibility} role="status">
+            As reservas ficam protegidas pelo seu convite confirmado, sem pagamentos na plataforma.
+          </p>
+        )}
       </CoutureReveal>
+      </details>
 
       {modalState.kind !== "closed" && (
         <div
