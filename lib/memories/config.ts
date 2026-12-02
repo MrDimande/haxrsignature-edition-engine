@@ -13,6 +13,7 @@ import {
   JESSICA_SAMUEL_TABLE_LABELS,
   JESSICA_SAMUEL_TABLES,
 } from "./events/jessica-samuel";
+import { NEIDY_JOSE_CHALLENGE_LABELS } from "./events/neidy-jose";
 
 /**
  * Whitelist oficial padrão dos 12 desafios do Plus Memories no servidor.
@@ -131,6 +132,13 @@ export function isWithinMemoriesWindow(
   return true;
 }
 
+function resolveEnvIsoOverride(envKey: string): string | null {
+  if (typeof window !== "undefined") return null;
+  const raw = process.env[envKey]?.trim();
+  if (!raw) return null;
+  return Number.isFinite(Date.parse(raw)) ? raw : null;
+}
+
 /**
  * Resolve a config de memórias para um dado slug.
  * Retorna `null` se o slug não existir, não estiver activo,
@@ -163,19 +171,27 @@ export function resolveMemoriesConfig(slug: string): MemoriesEventConfig | null 
     memoriesFeature.tableIds ??
     (tablePolicy === "whitelist" ? JESSICA_SAMUEL_TABLE_IDS : []);
 
+  const normalizedSlugKey = invitation.slug.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  const envOpensAt = resolveEnvIsoOverride(`MEMORIES_${normalizedSlugKey}_OPENS_AT`);
+  const envClosesAt = resolveEnvIsoOverride(`MEMORIES_${normalizedSlugKey}_CLOSES_AT`);
+
   const tableLabels: Readonly<Record<string, string>> =
     invitation.slug === "jessicasamuelwedding" ? JESSICA_SAMUEL_TABLE_LABELS : {};
 
   const challengeLabels: Readonly<Record<string, MemoriesChallengeMeta>> =
-    invitation.slug === "jessicasamuelwedding" ? JESSICA_SAMUEL_CHALLENGE_LABELS : {};
+    invitation.slug === "jessicasamuelwedding"
+      ? JESSICA_SAMUEL_CHALLENGE_LABELS
+      : invitation.slug === "neidyejosewedding"
+        ? NEIDY_JOSE_CHALLENGE_LABELS
+        : {};
 
   return {
     ...MEMORIES_DEFAULTS,
     enabled: true,
     variant: memoriesFeature.variant,
     invitationSlug: invitation.slug,
-    opensAt: memoriesFeature.opensAt ?? MEMORIES_DEFAULTS.opensAt,
-    closesAt: memoriesFeature.closesAt ?? MEMORIES_DEFAULTS.closesAt,
+    opensAt: envOpensAt ?? memoriesFeature.opensAt ?? MEMORIES_DEFAULTS.opensAt,
+    closesAt: envClosesAt ?? memoriesFeature.closesAt ?? MEMORIES_DEFAULTS.closesAt,
     uploadsEnabled: (memoriesFeature.uploadsEnabled ?? true) && !uploadsKillSwitched,
     publicGalleryEnabled:
       (memoriesFeature.publicGalleryEnabled ?? true) && !galleryKillSwitched,

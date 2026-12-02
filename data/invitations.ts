@@ -441,6 +441,23 @@ export const INVITATIONS: Record<string, InvitationConfig> = {
       envVar: "EDITION_EVENT_NEIDY_JOSE_ID",
       expectedRegistryKey: "neidy-jose-vinculo",
     },
+    features: {
+      memories: {
+        enabled: true,
+        variant: "plus-memories",
+        galleryModerationPolicy: "approved-only",
+        tablePolicy: "none",
+        opensAt: "2026-12-05T10:00:00+02:00",
+        closesAt: "2026-12-12T23:59:59+02:00",
+        maxImageFileSizeBytes: 15 * 1024 * 1024,
+        maxVideoFileSizeBytes: 60 * 1024 * 1024,
+        competition: {
+          enabled: false,
+          mode: "unique-challenges",
+          totalChallenges: 12,
+        },
+      },
+    },
   },
   alexandrinaekennethwedding: {
     slug: "alexandrinaekennethwedding",

@@ -1,5 +1,20 @@
 import React from "react";
-import { Playfair_Display, Inter } from "next/font/google";
+import { Cormorant_Garamond, Great_Vibes, Playfair_Display, Inter } from "next/font/google";
+
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  variable: "--font-display",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const greatVibes = Great_Vibes({
+  subsets: ["latin"],
+  variable: "--font-script",
+  weight: ["400"],
+  display: "swap",
+});
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -21,9 +36,10 @@ export default function MemoriasLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`${playfair.variable} ${inter.variable} min-h-screen`}>
+    <div
+      className={`${cormorant.variable} ${greatVibes.variable} ${playfair.variable} ${inter.variable} min-h-screen`}
+    >
       {children}
     </div>
   );
 }
-

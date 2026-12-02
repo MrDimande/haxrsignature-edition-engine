@@ -6,6 +6,24 @@
   min-height: 100vh;
 }
 
+.plus-memories-neidy-jose {
+  background-image:
+    radial-gradient(ellipse 80% 35% at 50% 0%, rgba(203, 185, 148, 0.14) 0%, transparent 70%),
+    radial-gradient(ellipse 65% 30% at 50% 100%, rgba(10, 33, 26, 0.04) 0%, transparent 70%);
+}
+
+.plus-memories-neidy-jose .font-display {
+  font-family: var(--font-display), "Cormorant Garamond", Georgia, serif;
+}
+
+.plus-memories-neidy-jose .font-script {
+  font-family: var(--font-script), "Great Vibes", cursive;
+}
+
+.plus-memories-neidy-jose .font-body {
+  font-family: var(--font-inter), var(--font-body), system-ui, sans-serif;
+}
+
 .plus-memories-card {
   background-color: var(--pm-card);
   border: 1px solid var(--pm-border);

@@ -57,6 +57,20 @@ export function PlusMemoriesExperienceCore({
   const [optInStatus, setOptInStatus] = useState<OptInStatus>("undecided");
   const [participantName, setParticipantNameState] = useState<string>("");
   const [isEditingOptIn, setIsEditingOptIn] = useState(false);
+  const [windowState, setWindowState] = useState<"open" | "before" | "after">("open");
+
+  useEffect(() => {
+    const nowMs = Date.now();
+    const opensMs = config.opensAt ? Date.parse(config.opensAt) : null;
+    const closesMs = config.closesAt ? Date.parse(config.closesAt) : null;
+    if (opensMs && Number.isFinite(opensMs) && nowMs < opensMs) {
+      setWindowState("before");
+    } else if (closesMs && Number.isFinite(closesMs) && nowMs > closesMs) {
+      setWindowState("after");
+    } else {
+      setWindowState("open");
+    }
+  }, [config.closesAt, config.opensAt]);
 
   const refreshPendingQueueCount = useCallback(async () => {
     const items = await getQueuedMemories(slug);
@@ -203,6 +217,36 @@ export function PlusMemoriesExperienceCore({
       <PlusMemoriesToast profile={profile} refreshTrigger={galleryRefreshTrigger} />
 
       <PlusMemoriesIntro profile={profile} tableId={tableId} />
+
+      {!config.uploadsEnabled ? (
+        <div className="max-w-xl mx-auto mb-6 px-4">
+          <div
+            className="rounded-xl px-4 py-3 text-center text-xs border"
+            style={{
+              backgroundColor: profile.theme.mutedSurfaceBg,
+              borderColor: profile.theme.borderColor,
+              color: profile.theme.mutedText,
+            }}
+          >
+            O envio de novos registos encontra-se temporariamente pausado pela organização.
+          </div>
+        </div>
+      ) : windowState === "before" ? (
+        <div className="max-w-xl mx-auto mb-6 px-4">
+          <div
+            className="rounded-xl px-4 py-3 text-center text-xs border"
+            style={{
+              backgroundColor: profile.theme.mutedSurfaceBg,
+              borderColor: profile.theme.borderColor,
+              color: profile.theme.mutedText,
+            }}
+          >
+            A recepção oficial de fotografias e vídeos abre no dia{" "}
+            <strong style={{ color: profile.theme.inkText }}>5 de Dezembro de 2026</strong>{" "}
+            e permanece aberta por 7 dias após a celebração.
+          </div>
+        </div>
+      ) : null}
 
       {pendingOfflineCount > 0 && (
         <div className="max-w-xl mx-auto mb-6 px-4">
