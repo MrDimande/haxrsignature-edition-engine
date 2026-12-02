@@ -91,6 +91,51 @@
 
 .rsvpSection { background: #fbf8f5; }
 .giftsSection { background: linear-gradient(180deg, #fbf8f5, #f7eadf 50%, #fbf8f5); }
+.giftDisclosure { width: min(100%, 960px); margin: 0 auto; padding-top: 26px; }
+.giftDisclosureTrigger {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: min(100%, 296px);
+  margin: 0 auto;
+  padding: 43px 20px 14px;
+  border: 1px solid #b78f78;
+  background: linear-gradient(145deg, #fffdf6 10%, #fcf5e8 58%, #f2dbd1);
+  color: #603c35;
+  box-shadow: 0 12px 24px -18px #714639;
+  font-size: clamp(24px, 5vw, 31px);
+  line-height: 1.15;
+  text-align: center;
+  list-style: none;
+  cursor: pointer;
+}
+.giftDisclosureTrigger::before {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #c9aa8b;
+  content: "";
+  pointer-events: none;
+}
+.giftDisclosureTrigger::-webkit-details-marker { display: none; }
+.giftDisclosureTrigger:hover { border-color: #86604d; box-shadow: 0 14px 25px -16px #714639; }
+.giftDisclosureTrigger:focus-visible { outline: 2px solid #71504b; outline-offset: 4px; }
+.giftDisclosureBow {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  width: 77px;
+  height: 77px;
+  transform: translateX(-50%);
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.giftDisclosureChevron { color: #825348; }
+.giftDisclosure[open] .giftDisclosureChevron { transform: rotate(180deg); }
+.giftDisclosureClose, .giftDisclosure[open] .giftDisclosureOpen { display: none; }
+.giftDisclosure[open] .giftDisclosureClose { display: inline; }
+.giftDisclosure[open] > .giftDisclosureTrigger { margin-bottom: clamp(24px, 5vw, 42px); }
 .giftAtelier { width: min(100%, 760px); margin: 0 auto; padding: clamp(28px, 6vw, 54px); border: 1px solid #d8c3a5; background: linear-gradient(135deg, #fffdf8, #f9ebdd); box-shadow: 0 22px 34px -28px rgba(88,52,39,.32), inset 0 0 0 5px #fffaf1; text-align: center; }
 .giftOverline { margin: 0 0 23px; color: #9b735f; font-size: 10px; letter-spacing: .16em; }
 .giftTabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

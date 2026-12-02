@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Feather,
   Gift,
   Heart,
@@ -154,6 +156,7 @@ export function BabyAyllaGifts() {
 
   const dialogHeadingId = useId();
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
+  const catalogRequested = useRef(false);
 
   const presentation = resolveBabyAyllaGiftPresentation({
     invitationStatus: "draft",
@@ -210,10 +213,6 @@ export function BabyAyllaGifts() {
       setLoadingCatalog(false);
     }
   }, []);
-
-  useEffect(() => {
-    void fetchCatalog();
-  }, [fetchCatalog]);
 
   useEffect(() => {
     if (modalState.kind === "closed") return;
@@ -594,10 +593,32 @@ export function BabyAyllaGifts() {
           Pequenos Mimos para Aylla
         </h2>
         <p className={`aylla-font-serif ${styles.sectionLead}`}>
-          Uma colecção delicada, em curadoria pela família, para acompanhar os seus primeiros sonhos.
+          Se desejar mimar a Aylla, a família reuniu algumas sugestões para os seus primeiros sonhos.
         </p>
       </header>
 
+      <details
+        className={styles.giftDisclosure}
+        onToggle={(event) => {
+          if (event.currentTarget.open && !catalogRequested.current) {
+            catalogRequested.current = true;
+            void fetchCatalog();
+          }
+        }}
+      >
+        <summary className={`aylla-font-serif ${styles.giftDisclosureTrigger}`}>
+          <Image
+            className={styles.giftDisclosureBow}
+            src="/images/baby-aylla/satin-bow-hero.png"
+            alt=""
+            width={80}
+            height={80}
+            sizes="80px"
+          />
+          <span className={styles.giftDisclosureOpen}>Mimar a Aylla</span>
+          <span className={styles.giftDisclosureClose}>Recolher a lista</span>
+          <ChevronDown className={styles.giftDisclosureChevron} size={15} aria-hidden="true" />
+        </summary>
       <CoutureReveal className={`${styles.giftAtelier} ${ui.atelierWide}`}>
         <p className={styles.giftOverline}>HAXR GIFT REGISTRY™ · ÉDITION ROSE</p>
 
@@ -763,6 +784,16 @@ export function BabyAyllaGifts() {
           </div>
         )}
 
+        {loadingCatalog && (
+          <div className={ui.skeletonGrid} role="status" aria-label="A carregar lista de mimos">
+            <div className={ui.skeletonCard} />
+            <div className={ui.skeletonCard} />
+            <div className={ui.skeletonCard} />
+          </div>
+        )}
+
+        {!loadingCatalog && (
+        <>
         <div
           className={styles.giftTabs}
           role="tablist"
@@ -817,13 +848,6 @@ export function BabyAyllaGifts() {
             </div>
           )}
 
-          {loadingCatalog ? (
-            <div className={ui.skeletonGrid} aria-label="A carregar lista de mimos">
-              <div className={ui.skeletonCard} />
-              <div className={ui.skeletonCard} />
-              <div className={ui.skeletonCard} />
-            </div>
-          ) : (
             <div className={ui.grid}>
               {categoryItems.map((gift) => {
                 const avail = gift.availability;
@@ -906,8 +930,9 @@ export function BabyAyllaGifts() {
                 );
               })}
             </div>
-          )}
         </div>
+        </>
+        )}
 
         {registryEnabled && (
           <p className={styles.giftEligibility} role="status">
@@ -915,6 +940,7 @@ export function BabyAyllaGifts() {
           </p>
         )}
       </CoutureReveal>
+      </details>
 
       {modalState.kind !== "closed" && (
         <div
