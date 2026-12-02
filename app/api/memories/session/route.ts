@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveMemoriesConfig } from "@lib/memories/config";
 import { resolveSlug } from "@lib/engine";
+import { publicMutationRateLimit } from "@lib/security/mutation-rate-limit";
 import { assertSameOriginRequest } from "@lib/memories/request-security";
 import {
   buildGuestSessionClearCookieHeader,
@@ -10,6 +11,8 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const SESSION_ISSUE_LIMIT = { max: 30, windowMs: 15 * 60_000 };
 
 export async function POST(request: Request) {
   const originCheck = assertSameOriginRequest(request);
@@ -31,6 +34,20 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, error: "Convite não encontrado." },
         { status: 404, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const limit = await publicMutationRateLimit(
+      { scope: "memories", slug: config.invitationSlug, action: "session", request },
+      SESSION_ISSUE_LIMIT
+    );
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { success: false, code: "RATE_LIMITED", error: "Demasiados pedidos. Tente mais tarde." },
+        {
+          status: 429,
+          headers: { "Cache-Control": "no-store", "Retry-After": String(limit.retryAfterSeconds) },
+        }
       );
     }
 

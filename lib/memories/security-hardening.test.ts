@@ -1,5 +1,6 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import { POST as moderatePost } from "../../app/api/memories/moderate/route";
 import { GET as exportZipGet } from "../../app/api/memories/export-zip/route";
@@ -14,7 +15,7 @@ import {
   completeMemoryUpload,
   __setSignedUploadUrlForMemoriesTests,
 } from "./upload";
-import { generateMemoriesZip } from "./export";
+import { generateMemoriesZip, MAX_MEMORIES_EXPORT_BYTES } from "./export";
 import {
   __setPhotoUploadIntentRepositoryForTests,
   type PhotoUploadIntentRepository,
@@ -186,6 +187,7 @@ describe("Phase 1 Security Hardening — Admin Endpoints", () => {
 
   it("generateMemoriesZip sanitizes traversal table_id, enforces approved-only default when required, fails closed on corrupt download, and writes MANIFEST.json", async () => {
     const capturedStatuses: Array<readonly string[] | undefined> = [];
+    let storedSize = 4;
     __setEditionDatabaseProviderForTests(
       createMockDb({
         listMemoriesPhotos: async (_slug, _limit, options?: { allowedStatuses?: readonly string[] }) => {
@@ -209,7 +211,7 @@ describe("Phase 1 Security Hardening — Admin Endpoints", () => {
       providerName: "r2-s3",
       createSignedUploadUrl: async () => ({ uploadUrl: "https://example.com/u" }),
       createSignedDownloadUrl: async () => ({ downloadUrl: "https://example.com/photo.jpg" }),
-      getObjectInfo: async () => ({ exists: true, contentLength: 4 }),
+      getObjectInfo: async () => ({ exists: true, contentLength: storedSize }),
       readObjectPrefix: async () => new Uint8Array([0xff, 0xd8, 0xff]),
       remove: async () => {},
     });
@@ -236,7 +238,31 @@ describe("Phase 1 Security Hardening — Admin Endpoints", () => {
 
     const zip = await JSZip.loadAsync(buffer);
     const paths = Object.keys(zip.files);
-    assert.ok(paths.includes("MANIFEST.json"), "ZIP must include MANIFEST.json");
+    const manifestFile = zip.file("MANIFEST.json");
+    assert.ok(manifestFile);
+    const manifest = JSON.parse(await manifestFile.async("string"));
+    assert.equal(manifest.totalFiles, 1);
+    assert.equal(manifest.totalBytes, jpgBytes.byteLength);
+    assert.equal(manifest.entries[0].sha256, createHash("sha256").update(jpgBytes).digest("hex"));
+    assert.ok(zip.file(manifest.entries[0].path));
+
+    storedSize = MAX_MEMORIES_EXPORT_BYTES + 1;
+    let downloadAttempts = 0;
+    globalThis.fetch = async () => {
+      downloadAttempts++;
+      return new Response(jpgBytes);
+    };
+    await assert.rejects(
+      () => generateMemoriesZip("jessicasamuelwedding"),
+      { code: "EXPORT_LIMIT_EXCEEDED" }
+    );
+    assert.equal(downloadAttempts, 0);
+
+    storedSize = jpgBytes.byteLength - 1;
+    await assert.rejects(
+      () => generateMemoriesZip("jessicasamuelwedding"),
+      { code: "EXPORT_TRUNCATED_DOWNLOAD" }
+    );
     for (const p of paths) {
       assert.equal(p.includes(".."), false, `ZIP entry '${p}' must not contain '..'`);
       assert.equal(p.startsWith("/"), false, `ZIP entry '${p}' must not start with '/'`);

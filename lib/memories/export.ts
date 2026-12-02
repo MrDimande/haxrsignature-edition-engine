@@ -6,7 +6,9 @@ import { getMemoriesStorageProvider } from "./storage";
 import { getAllowedPublicStatusesForConfig, resolveMemoriesConfig } from "./config";
 
 export const MAX_MEMORIES_EXPORT_ITEMS = 2500;
-export const MAX_MEMORIES_EXPORT_BYTES = 500 * 1024 * 1024;
+// Leave room below the Vercel Functions response payload limit.
+export const MAX_MEMORIES_EXPORT_BYTES = 4_000_000;
+const EXPORT_DOWNLOAD_TIMEOUT_MS = 10_000;
 const EXPORT_PAGE_SIZE = 250;
 
 export class MemoriesExportError extends Error {
@@ -54,6 +56,64 @@ function assertSafeZipPath(entryPath: string): string {
   return normalized;
 }
 
+const EXPORT_EXTENSIONS: Readonly<Record<string, string>> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "video/quicktime": "mov",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+};
+
+function exportLimitExceeded(): MemoriesExportError {
+  return new MemoriesExportError(
+    "EXPORT_LIMIT_EXCEEDED",
+    "O volume excede o limite de uma exportação directa de 4 MB."
+  );
+}
+
+async function downloadExportObject(url: string, expectedSize: number): Promise<Uint8Array> {
+  const failure = new MemoriesExportError(
+    "EXPORT_TRUNCATED_DOWNLOAD",
+    "O tamanho do ficheiro descarregado difere dos metadados de armazenamento."
+  );
+  try {
+    const response = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(EXPORT_DOWNLOAD_TIMEOUT_MS),
+    });
+    if (!response.ok || !response.body) {
+      throw new MemoriesExportError("EXPORT_DOWNLOAD_FAILED", "Falha ao descarregar uma memória.");
+    }
+
+    const reader = response.body.getReader();
+    const bytes = new Uint8Array(expectedSize);
+    let offset = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (offset + value.byteLength > bytes.byteLength) {
+          await reader.cancel();
+          throw failure;
+        }
+        bytes.set(value, offset);
+        offset += value.byteLength;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    if (offset !== bytes.byteLength) throw failure;
+    return bytes;
+  } catch (error) {
+    if (error instanceof MemoriesExportError) throw error;
+    throw new MemoriesExportError("EXPORT_DOWNLOAD_FAILED", "Falha ao descarregar uma memória.");
+  }
+}
+
 export async function generateMemoriesZip(
   slug: string,
   options?: { includePending?: boolean }
@@ -99,6 +159,17 @@ export async function generateMemoriesZip(
   const storage = getMemoriesStorageProvider();
   const zip = new JSZip();
   let totalBytes = 0;
+  const objectSizes: number[] = [];
+
+  for (const row of allRows) {
+    const { exists, contentLength } = await storage.getObjectInfo(row.storage_path);
+    if (!exists || contentLength === undefined || !Number.isSafeInteger(contentLength) || contentLength <= 0) {
+      throw new MemoriesExportError("EXPORT_DOWNLOAD_FAILED", "Tamanho de uma memória indisponível.");
+    }
+    totalBytes += contentLength;
+    if (totalBytes > MAX_MEMORIES_EXPORT_BYTES) throw exportLimitExceeded();
+    objectSizes.push(contentLength);
+  }
 
   const manifestEntries: Array<{
     id: string;
@@ -108,7 +179,7 @@ export async function generateMemoriesZip(
     sha256: string;
   }> = [];
 
-  for (const row of allRows) {
+  for (const [index, row] of allRows.entries()) {
     const { downloadUrl } = await storage.createSignedDownloadUrl({
       storagePath: row.storage_path,
       expiresInSeconds: 600,
@@ -121,64 +192,9 @@ export async function generateMemoriesZip(
       );
     }
 
-    let response: Response;
-    try {
-      response = await fetch(downloadUrl);
-    } catch (err: any) {
-      throw new MemoriesExportError(
-        "EXPORT_DOWNLOAD_FAILED",
-        `Falha ao descarregar a memória ${row.id}: ${err?.message || "erro de rede"}.`
-      );
-    }
-
-    if (!response.ok) {
-      throw new MemoriesExportError(
-        "EXPORT_DOWNLOAD_FAILED",
-        `Falha HTTP ${response.status} ao descarregar a memória ${row.id}.`
-      );
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    if (arrayBuffer.byteLength === 0) {
-      throw new MemoriesExportError(
-        "EXPORT_TRUNCATED_DOWNLOAD",
-        `Ficheiro vazio devolvido para a memória ${row.id}.`
-      );
-    }
-
-    const contentLengthHeader = response.headers.get("content-length");
-    if (contentLengthHeader) {
-      const expectedLength = Number(contentLengthHeader);
-      if (Number.isFinite(expectedLength) && expectedLength > 0 && arrayBuffer.byteLength !== expectedLength) {
-        throw new MemoriesExportError(
-          "EXPORT_TRUNCATED_DOWNLOAD",
-          `Transferência incompleta para ${row.id}: esperado ${expectedLength} bytes, recebido ${arrayBuffer.byteLength}.`
-        );
-      }
-    }
-
-    totalBytes += arrayBuffer.byteLength;
-    if (totalBytes > MAX_MEMORIES_EXPORT_BYTES) {
-      throw new MemoriesExportError(
-        "EXPORT_LIMIT_EXCEEDED",
-        `O tamanho total do arquivo excede o limite de segurança de ${Math.round(
-          MAX_MEMORIES_EXPORT_BYTES / (1024 * 1024)
-        )} MB.`
-      );
-    }
-
-    const contentType = row.content_type?.trim() || "image/jpeg";
-    const ext = contentType.startsWith("video/")
-      ? contentType.includes("webm")
-        ? "webm"
-        : contentType.includes("quicktime")
-          ? "mov"
-          : "mp4"
-      : contentType.includes("png")
-        ? "png"
-        : contentType.includes("webp")
-          ? "webp"
-          : "jpg";
+    const bytes = await downloadExportObject(downloadUrl, objectSizes[index]);
+    const contentType = row.content_type?.trim().toLowerCase() || "image/jpeg";
+    const ext = EXPORT_EXTENSIONS[contentType] ?? "bin";
 
     let folderPath = "Momentos_Espontaneos";
 
@@ -201,11 +217,13 @@ export async function generateMemoriesZip(
     }
 
     const author = row.guest_name ? sanitizeFileName(row.guest_name) || "Convidado" : "Convidado";
-    const shortId = sanitizeFileName(row.id.slice(0, 8)) || "item";
-    const filename = `${shortId}_${author}.${ext}`;
+    const fileId = sanitizeFileName(row.id) || "item";
+    const filename = `${fileId}_${author}.${ext}`;
     const safePath = assertSafeZipPath(`${folderPath}/${filename}`);
 
-    const bytes = new Uint8Array(arrayBuffer);
+    if (zip.file(safePath)) {
+      throw new MemoriesExportError("EXPORT_DOWNLOAD_FAILED", "Nome de ficheiro duplicado no ZIP.");
+    }
     zip.file(safePath, bytes);
 
     manifestEntries.push({
@@ -229,5 +247,7 @@ export async function generateMemoriesZip(
 
   zip.file("MANIFEST.json", JSON.stringify(manifest, null, 2));
 
-  return zip.generateAsync({ type: "nodebuffer" });
+  const archive = await zip.generateAsync({ type: "nodebuffer" });
+  if (archive.byteLength > MAX_MEMORIES_EXPORT_BYTES) throw exportLimitExceeded();
+  return archive;
 }

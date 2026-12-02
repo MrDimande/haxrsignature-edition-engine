@@ -133,8 +133,8 @@ describe("Phase 6 QA — Concurrency, Rate Limits & Multi-Invitation Regressions
   it("Returns HTTP 429 + Retry-After when upload-intent rate limit triggers", async () => {
     process.env.MEMORIES_GUEST_SESSION_SECRET = "guest-session-secret-key-32-chars!";
     __setEditionDatabaseProviderForTests(mockDb());
-    __setPublicMutationRateLimitForTests(async () => ({
-      allowed: false,
+    __setPublicMutationRateLimitForTests(async (key) => ({
+      allowed: key.includes(":session:"),
       remaining: 0,
       retryAfterSeconds: 120,
     }));
@@ -149,6 +149,7 @@ describe("Phase 6 QA — Concurrency, Rate Limits & Multi-Invitation Regressions
         body: JSON.stringify({ slug: "jessicasamuelwedding" }),
       })
     );
+    assert.equal(sessionRes.status, 200);
     const cookiePair = (sessionRes.headers.get("set-cookie") || "").split(";")[0];
 
     const limitedRes = await uploadIntentPost(
@@ -170,6 +171,20 @@ describe("Phase 6 QA — Concurrency, Rate Limits & Multi-Invitation Regressions
 
     assert.equal(limitedRes.status, 429);
     assert.equal(limitedRes.headers.get("retry-after"), "120");
+
+    __setPublicMutationRateLimitForTests(async () => ({
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: 120,
+    }));
+    const blockedSession = await sessionPost(new Request("https://edition.haxrsignature.com/api/memories/session", {
+      method: "POST",
+      headers: { origin: "https://edition.haxrsignature.com" },
+      body: JSON.stringify({ slug: "neidyejosewedding" }),
+    }));
+    assert.equal(blockedSession.status, 429);
+    assert.equal(blockedSession.headers.get("retry-after"), "120");
+    assert.equal(blockedSession.headers.get("set-cookie"), null);
   });
 
   it("Preserves all existing published invitations intact alongside neidyejosewedding memories", () => {
