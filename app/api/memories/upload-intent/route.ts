@@ -1,3 +1,4 @@
+import { privateLabSubmitter, PRIVATE_LAB_EVENT } from "@lib/memories/private-lab";
 import { NextResponse } from "next/server";
 import { resolveMemoriesConfig } from "@lib/memories/config";
 import { requireMemoriesGuestSession } from "@lib/memories/guest-session";
@@ -49,7 +50,10 @@ export async function POST(request: Request) {
     }
 
     const guestAuth = requireMemoriesGuestSession(request, config.invitationSlug);
-    if (!guestAuth.ok) return guestAuth.response;
+    const privateActor = config.invitationSlug === PRIVATE_LAB_EVENT
+      ? await privateLabSubmitter(request)
+      : null;
+    if (!guestAuth.ok && !privateActor) return guestAuth.response;
 
     if (!fileName) {
       return NextResponse.json(
@@ -75,7 +79,7 @@ export async function POST(request: Request) {
         caption: caption || undefined,
         challengeId: challengeId || undefined,
         tableId: tableId || undefined,
-        participantId: participantId || undefined,
+        participantId: privateActor?.participantId ?? (participantId || undefined),
       },
       request
     );
@@ -101,7 +105,7 @@ export async function POST(request: Request) {
       return NextResponse.json(result, { status, headers });
     }
 
-    return NextResponse.json(result, {
+    return NextResponse.json(privateActor ? { ...result, intentProof: privateActor.seal(result.photoId) } : result, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

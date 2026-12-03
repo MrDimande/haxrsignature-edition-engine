@@ -23,3 +23,9 @@ O metadado directo do compute de produção indica pooler desactivado. A configu
 - Validar ligação e privilégios, depois os serviços afectados. Incluir Core, Edition, autenticação administrativa, RSVP, bênçãos, Gift Registry, convites activos e verificações autorizadas de leitura e escrita. Sem evidência pós-rotação, manter o incidente aberto.
 
 Baseline Edition `7ee053e22a4a7fe1b1e81522753e1abde243571e`. HEAD Core `34f33d3317edaae187140c00dc5c1cb79cf6f936`. O diff da missão B está na worktree Edition. Não houve intervenção de escrita em produção.
+
+## Actualização — autorização executiva subsequente
+
+O proprietário executivo e os operadores Neon/Vercel ficaram confirmados como Alberto Luanica Dimande (Alberto Dimande no registo de operador). Janela confirmada para 3 de Dezembro de 2026, 21h00–23h30, Africa/Maputo. A autorização mantém o preflight como condição de execução.
+
+A nova sessão SQL de leitura usou `neondb_owner`. Isso confirma acesso SQL sob o papel afectado. A demonstração de recuperação por uma identidade administrativa independente continua pendente. A nova amostra voltou a observar uma sessão `edition_runtime`. A classificação UNKNOWN dos bindings de produção mantém-se. Rotação, revogação e intervenções de produção pendentes.

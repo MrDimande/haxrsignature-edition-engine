@@ -19,14 +19,24 @@ try {
   assert.deepEqual(identity.rows, [{ db: "plus_memories_lab", role: "haxr_memories_lab_runtime" }]);
   stage = "temporary schema";
   const schema = await readFile(new URL("../docs/plus-memories/30-private-access-lab.sql", import.meta.url), "utf8");
-  await db.query(schema.replace("CREATE TABLE", "CREATE TEMP TABLE"));
+  if (process.env.PRIVATE_ACCESS_LOOPBACK === "1") { await db.query(schema.split("ALTER TABLE")[0].replaceAll("public.memories_private_access", "memories_private_access").replace("CREATE TABLE", "CREATE TEMP TABLE")); }
   const access = createPrivateEditionAccess(db);
-  const event = "synthetic-private-event";
+  const event = "neidyejosewedding";
   const guestId = randomUUID();
   const open = new Date(Date.now() - 86_400_000);
   const future = new Date(Date.now() + 86_400_000);
   const closed = new Date(Date.now() - 15 * 86_400_000);
   const issue = (role, id = randomUUID()) => access.issue(event, id, role, future);
+
+  if (process.env.PRIVATE_ACCESS_LOOPBACK !== "1") {
+    stage = "cross-event RLS insert rejection";
+    await db.query("SAVEPOINT cross_event");
+    await assert.rejects(
+      access.issue("another-event", randomUUID(), "guest", future),
+      { code: "42501" },
+    );
+    await db.query("ROLLBACK TO SAVEPOINT cross_event");
+  }
 
   stage = "redemption and event scope";
   const invitation = await issue("guest", guestId);

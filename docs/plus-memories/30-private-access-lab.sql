@@ -1,5 +1,5 @@
 -- Apply only to the authorised isolated lab after confirming its identity.
-CREATE TABLE memories_private_access (
+CREATE TABLE public.memories_private_access (
   event_slug text NOT NULL,
   participant_id uuid NOT NULL,
   role text NOT NULL CHECK (role IN ('guest', 'host', 'operator')),
@@ -16,5 +16,20 @@ CREATE TABLE memories_private_access (
 );
 
 CREATE INDEX memories_private_access_participant_idx
-  ON memories_private_access (event_slug, participant_id)
+  ON public.memories_private_access (event_slug, participant_id)
   WHERE revoked_at IS NULL;
+
+ALTER TABLE public.memories_private_access ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.memories_private_access FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY private_access_lab_runtime ON public.memories_private_access
+  TO haxr_memories_lab_runtime
+  USING (event_slug = 'neidyejosewedding')
+  WITH CHECK (event_slug = 'neidyejosewedding');
+
+REVOKE ALL ON public.memories_private_access FROM PUBLIC;
+GRANT SELECT ON public.memories_private_access TO haxr_memories_lab_runtime;
+GRANT INSERT (event_slug, participant_id, role, invitation_digest, invitation_expires_at)
+  ON public.memories_private_access TO haxr_memories_lab_runtime;
+GRANT UPDATE (consumed_at, session_digest, session_expires_at, revoked_at)
+  ON public.memories_private_access TO haxr_memories_lab_runtime;

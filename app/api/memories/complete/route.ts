@@ -1,3 +1,4 @@
+import { privateLabSubmitter, PRIVATE_LAB_EVENT } from "@lib/memories/private-lab";
 import { NextResponse } from "next/server";
 import { resolveMemoriesConfig } from "@lib/memories/config";
 import { requireMemoriesGuestSession } from "@lib/memories/guest-session";
@@ -12,6 +13,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       slug?: string;
       photoId?: string;
+      intentProof?: unknown;
       guestName?: string;
       caption?: string;
       challengeId?: string;
@@ -36,18 +38,26 @@ export async function POST(request: Request) {
     }
 
     const guestAuth = requireMemoriesGuestSession(request, config.invitationSlug);
-    if (!guestAuth.ok) return guestAuth.response;
+    const privateActor = config.invitationSlug === PRIVATE_LAB_EVENT
+      ? await privateLabSubmitter(request)
+      : null;
+    if (!guestAuth.ok && !privateActor) return guestAuth.response;
+
+    const photoId = typeof body.photoId === "string" ? body.photoId : "";
+    if (privateActor && !privateActor.verifies(photoId, body.intentProof)) {
+      return NextResponse.json({ success: false }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
 
     const result = await completeMemoryUpload(
       config.invitationSlug,
-      typeof body.photoId === "string" ? body.photoId : "",
+      photoId,
       request,
       {
         guestName: typeof body.guestName === "string" ? body.guestName : undefined,
         caption: typeof body.caption === "string" ? body.caption : undefined,
         challengeId: typeof body.challengeId === "string" ? body.challengeId : undefined,
         tableId: typeof body.tableId === "string" ? body.tableId : undefined,
-        participantId: typeof body.participantId === "string" ? body.participantId : undefined,
+        participantId: privateActor?.participantId ?? (typeof body.participantId === "string" ? body.participantId : undefined),
       }
     );
 
