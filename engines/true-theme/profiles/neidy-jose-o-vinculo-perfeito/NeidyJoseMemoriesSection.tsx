@@ -30,7 +30,7 @@ export function NeidyJoseMemoriesSection({
   return (
     <section
       id="memorias"
-      aria-label="Álbum Colectivo Plus Memories"
+      aria-label="Recolha privada Plus Memories"
       className="nj-section-full nj-section-rise relative w-full overflow-hidden border-t border-[#CBB994]/25 bg-[#FCFDFC] py-16 sm:py-20 md:py-24"
     >
       <div
@@ -59,12 +59,12 @@ export function NeidyJoseMemoriesSection({
           </h2>
 
           <p className="mx-auto mb-6 max-w-lg font-serif text-base italic leading-relaxed text-[#0A211A]/85 sm:text-lg">
-            &ldquo;O Vínculo da Perfeição vive nos detalhes que cada pessoa testemunha. Partilhe fotografias e vídeos espontâneos no nosso álbum privado.&rdquo;
+            &ldquo;O Vínculo da Perfeição vive nos detalhes que cada pessoa testemunha. Os convidados autorizados poderão enviar fotografias e vídeos para os anfitriões.&rdquo;
           </p>
 
           <div className="mb-7 flex flex-wrap items-center justify-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#355348]">
             <span className="rounded-full border border-[#CBB994]/45 bg-[#FCFDFC] px-3 py-1">
-              5 a 12 de Dezembro de 2026
+              14 dias após a abertura
             </span>
             <span className="inline-flex items-center gap-1 rounded-full border border-[#CBB994]/45 bg-[#FCFDFC] px-3 py-1">
               <ShieldCheck className="h-3 w-3 text-[#2D5A4C]" aria-hidden />
@@ -76,7 +76,7 @@ export function NeidyJoseMemoriesSection({
             href="/neidyejosewedding/memorias"
             className="inline-flex items-center justify-center gap-2.5 rounded-sm border border-[#CBB994]/55 bg-[#0A211A] px-7 py-3.5 font-body text-[11px] font-medium uppercase tracking-[0.24em] text-[#FCFDFC] shadow-md transition-colors hover:bg-[#2D5A4C]"
           >
-            <span>Entrar no Álbum Colectivo</span>
+            <span>Consultar acesso às Memórias</span>
             <ArrowUpRight className="h-4 w-4 text-[#CBB994]" aria-hidden />
           </Link>
         </motion.div>

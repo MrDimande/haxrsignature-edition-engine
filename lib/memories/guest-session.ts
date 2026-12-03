@@ -249,6 +249,16 @@ export function buildGuestSessionClearCookieHeader(
   return `${name}=; Path=/api/memories; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`;
 }
 
+// This event requires individual guest identity. The legacy cookie cannot carry it.
+export const PRIVATE_MEMORIES_EVENT = "neidyejosewedding";
+
+export function privateMemoriesAccessPending() {
+  return NextResponse.json(
+    { success: false, code: "PRIVATE_ACCESS_PENDING", error: "O acesso individual a esta edição está em preparação." },
+    { status: 403, headers: { "Cache-Control": "private, no-store" } }
+  );
+}
+
 export function requireMemoriesGuestSession(
   request: Request,
   expectedCanonicalSlug: string
@@ -258,6 +268,10 @@ export function requireMemoriesGuestSession(
   const originCheck = assertSameOriginRequest(request);
   if (!originCheck.ok) {
     return originCheck;
+  }
+
+  if (expectedCanonicalSlug === PRIVATE_MEMORIES_EVENT) {
+    return { ok: false, response: privateMemoriesAccessPending() };
   }
 
   const verified = verifyMemoriesGuestSessionRequest(request, expectedCanonicalSlug);

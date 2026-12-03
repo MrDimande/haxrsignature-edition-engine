@@ -49,7 +49,9 @@ export async function generateMetadata({
 
   return {
     title,
-    description: "Partilhe fotos e vídeos do nosso casamento. Um álbum de memórias colectivo.",
+    description: canonicalSlug === "neidyejosewedding"
+      ? "Recolha privada de fotografias e vídeos para Neidy e José."
+      : "Partilhe fotos e vídeos do nosso casamento. Um álbum de memórias colectivo.",
     robots: { index: false, follow: false },
   };
 }
@@ -73,6 +75,18 @@ export default async function MemoriasPage({
     !invitation.features?.memories?.enabled
   ) {
     notFound();
+  }
+
+  if (canonicalSlug === "neidyejosewedding") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F3EB] px-6 py-16 text-[#0A211A]">
+        <section className="w-full max-w-xl rounded-sm border border-[#CBB994] bg-[#FCFDFC] p-8 text-center sm:p-12">
+          <h1 className="font-serif text-4xl">Memórias de Neidy &amp; José</h1>
+          <p className="mt-5 leading-relaxed">O acesso individual está em preparação. Os convidados autorizados terão 14 dias para enviar memórias após a abertura.</p>
+          <p className="mt-4 leading-relaxed">O álbum fica reservado aos anfitriões e operadores autorizados. A retenção é de 90 dias após o encerramento. A utilização comercial exige consentimento separado.</p>
+        </section>
+      </main>
+    );
   }
 
   const theme = getTheme(invitation.theme);

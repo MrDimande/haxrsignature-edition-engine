@@ -211,7 +211,7 @@ describe("Phase 6 QA — Concurrency, Rate Limits & Multi-Invitation Regressions
     const blockedSession = await sessionPost(new Request("https://edition.haxrsignature.com/api/memories/session", {
       method: "POST",
       headers: { origin: "https://edition.haxrsignature.com" },
-      body: JSON.stringify({ slug: "neidyejosewedding" }),
+      body: JSON.stringify({ slug: "jessicasamuelwedding" }),
     }));
     assert.equal(blockedSession.status, 429);
     assert.equal(blockedSession.headers.get("retry-after"), "120");

@@ -7,6 +7,8 @@ import {
   buildGuestSessionClearCookieHeader,
   buildGuestSessionSetCookieHeader,
   issueMemoriesGuestSessionToken,
+  PRIVATE_MEMORIES_EVENT,
+  privateMemoriesAccessPending,
 } from "@lib/memories/guest-session";
 
 export const runtime = "nodejs";
@@ -36,6 +38,8 @@ export async function POST(request: Request) {
         { status: 404, headers: { "Cache-Control": "no-store" } }
       );
     }
+
+    if (config.invitationSlug === PRIVATE_MEMORIES_EVENT) return privateMemoriesAccessPending();
 
     const limit = await publicMutationRateLimit(
       { scope: "memories", slug: config.invitationSlug, action: "session", request },
