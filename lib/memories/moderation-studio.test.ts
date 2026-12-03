@@ -156,7 +156,7 @@ test("Moderation Studio access, isolation and identity", async (context) => {
           assert.equal(args.storagePath, row.storage_path);
           return { downloadUrl: upstreamUrl };
         },
-      } as MemoriesStorageProvider),
+      }),
       fetch: async () => new Response(photoBytes, {
         headers: {
           "content-length": String(photoBytes.length),

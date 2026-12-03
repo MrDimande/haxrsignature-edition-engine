@@ -22,7 +22,7 @@ const transitions = {
 type StudioAction = keyof typeof transitions;
 type StudioDependencies = {
   getDatabase: () => EditionDatabaseProvider;
-  getStorage: typeof getMemoriesStorageProvider;
+  getStorage: () => Pick<ReturnType<typeof getMemoriesStorageProvider>, "createSignedDownloadUrl">;
   fetch: typeof fetch;
   audit: (event: Record<string, string>) => void;
 };
