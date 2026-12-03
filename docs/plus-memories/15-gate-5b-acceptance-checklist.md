@@ -65,3 +65,7 @@ As 14 capturas originais foram localizadas na pasta referida no [plano do Gate 5
 | 14-cartao-qr-neidy-jose-a6.png | [Original](file:///C:/Users/Aldim/.gemini/antigravity/brain/d9cee597-ee2b-48c1-a9cd-694f3034557c/screenshots/14-cartao-qr-neidy-jose-a6.png) | [Gate 5A](file:///C:/project-x/edition-plus-memories-neidy-jose-wt/tmp/gate5a-screenshots/14-cartao-qr-neidy-jose-a6.png) |
 | 15-convite-neidy-jose-completo.png | — | [Gate 5A](file:///C:/project-x/edition-plus-memories-neidy-jose-wt/tmp/gate5a-screenshots/15-convite-neidy-jose-completo.png) |
 | 16-envio-da-fila-simulado.png | — | [Gate 5A](file:///C:/project-x/edition-plus-memories-neidy-jose-wt/tmp/gate5a-screenshots/16-envio-da-fila-simulado.png) |
+
+## Gate 5C — revisão paralela
+
+[Studio sintético em loopback](http://127.0.0.1:3207/api/memories/admin/studio-demo). A revisão desktop e mobile usa dados de demonstração e o mesmo renderizador do Studio protegido. Os PNG estão em `tmp/gate5c-studio-screenshots`. As capturas de regressão dos convites são guardadas separadamente em `tmp/gate5c-screenshots`. A rota de operação do Studio requer ligação autenticada do Core. O ensaio físico continua PENDING em iPhone/Safari e Android/Chrome. Repetir a sequência acima para câmara, foto, vídeo, transição offline, recuperação, e QR A6.
