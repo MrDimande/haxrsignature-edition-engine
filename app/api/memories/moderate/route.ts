@@ -1,6 +1,7 @@
 import { getEditionDatabaseProvider } from "@lib/db";
 import { resolveMemoriesConfig } from "@lib/memories/config";
 import { requireMemoriesAdmin, noStoreJsonResponse } from "@lib/memories/admin-auth";
+import { IMMUTABLE_MEMORY_SLUG } from "@lib/memories/storage/path-security";
 
 const UUID_V4_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,6 +40,13 @@ export async function POST(request: Request) {
       return noStoreJsonResponse(
         { success: false, error: "Convite não encontrado." },
         404
+      );
+    }
+
+    if (config.invitationSlug === IMMUTABLE_MEMORY_SLUG) {
+      return noStoreJsonResponse(
+        { success: false, error: "Use o painel de moderação para rever as memórias deste evento." },
+        409
       );
     }
 

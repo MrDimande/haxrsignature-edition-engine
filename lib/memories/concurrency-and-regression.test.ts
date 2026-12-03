@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { getInvitation, getActiveInvitations } from "@data/invitations";
 import { POST as uploadIntentPost } from "../../app/api/memories/upload-intent/route";
 import { POST as sessionPost } from "../../app/api/memories/session/route";
-import { completeMemoryUpload, createMemoryUploadIntent, __setSignedUploadUrlForMemoriesTests } from "./upload";
+import { completeMemoryUpload, createMemoryUploadIntent } from "./upload";
 import { __setEditionDatabaseProviderForTests } from "@lib/db";
 import type { EditionDatabaseProvider, PhotoUploadIntentRecord } from "@lib/db/types";
 import { __setMemoriesStorageProviderForTests } from "./storage";
@@ -34,7 +35,6 @@ afterEach(() => {
   __setEditionDatabaseProviderForTests(null);
   __setMemoriesStorageProviderForTests(null);
   __setPhotoUploadIntentRepositoryForTests(null);
-  __setSignedUploadUrlForMemoriesTests(null);
   __setPublicMutationRateLimitForTests(null);
   if (origGuestSecret !== undefined) process.env.MEMORIES_GUEST_SESSION_SECRET = origGuestSecret;
   else delete process.env.MEMORIES_GUEST_SESSION_SECRET;
@@ -45,6 +45,9 @@ describe("Phase 6 QA — Concurrency, Rate Limits & Multi-Invitation Regressions
     const store = new Map<string, PhotoUploadIntentRecord>();
     const persistedIds = new Set<string>();
     let consumeWins = 0;
+    const prefix = new Uint8Array([0xff, 0xd8, 0xff]);
+    const sha256 = createHash("sha256").update(prefix).digest("hex");
+    let objectSha256 = "0".repeat(64);
 
     __setPhotoUploadIntentRepositoryForTests({
       async create(input) {
@@ -88,18 +91,23 @@ describe("Phase 6 QA — Concurrency, Rate Limits & Multi-Invitation Regressions
     );
     __setMemoriesStorageProviderForTests({
       providerName: "r2-s3",
-      createSignedUploadUrl: async () => ({ uploadUrl: "https://mock/put" }),
+      createSignedUploadUrl: async () => ({ uploadUrl: "https://mock/put", ifNoneMatch: "*" }),
       createSignedDownloadUrl: async () => ({ downloadUrl: "https://mock/get" }),
       getObjectInfo: async () => ({ exists: true, contentLength: 1024 }),
       readObjectPrefix: async () => new Uint8Array([0xff, 0xd8, 0xff]),
-      remove: async () => {},
+      verifyObject: async () => ({
+        contentType: "image/jpeg",
+        byteLength: prefix.length,
+        prefix,
+        sha256: objectSha256,
+      }),
+      remove: async () => assert.fail("Never delete an immutable upload from completion"),
     });
     __setPublicMutationRateLimitForTests(async () => ({
       allowed: true,
       remaining: 9,
       retryAfterSeconds: 0,
     }));
-    __setSignedUploadUrlForMemoriesTests(async () => ({ signedUrl: "https://mock/put" }));
 
     const duringWedding = new Date("2026-12-05T14:00:00+02:00");
     const intent = await createMemoryUploadIntent(
@@ -107,7 +115,8 @@ describe("Phase 6 QA — Concurrency, Rate Limits & Multi-Invitation Regressions
         slug: "neidyejosewedding",
         fileName: "concorrente.jpg",
         contentType: "image/jpeg",
-        fileSizeBytes: 1024,
+        fileSizeBytes: prefix.length,
+        sha256,
       },
       new Request("https://edition.haxrsignature.com/api/memories/upload-intent", { method: "POST" }),
       { now: duringWedding }
@@ -118,6 +127,28 @@ describe("Phase 6 QA — Concurrency, Rate Limits & Multi-Invitation Regressions
     const completeReq = new Request("https://edition.haxrsignature.com/api/memories/complete", {
       method: "POST",
     });
+
+    const legacy = store.get(intent.photoId)!;
+    const immutablePath = legacy.storagePath;
+    legacy.storagePath = `neidyejosewedding/${intent.photoId}/original.jpg`;
+    const legacyResult = await completeMemoryUpload(
+      "neidyejosewedding", intent.photoId, completeReq, {}, { now: duringWedding }
+    );
+    assert.equal(legacyResult.code, "INTENT_EXPIRED");
+    legacy.storagePath = immutablePath;
+
+    const otherEvent = await completeMemoryUpload(
+      "jessicasamuelwedding", intent.photoId, completeReq, {}, { now: duringWedding }
+    );
+    assert.equal(otherEvent.code, "INTENT_EXPIRED");
+
+    const mismatch = await completeMemoryUpload(
+      "neidyejosewedding", intent.photoId, completeReq, {}, { now: duringWedding }
+    );
+    assert.equal(mismatch.code, "INVALID_SIGNATURE");
+    assert.equal(persistedIds.size, 0);
+    assert.equal(consumeWins, 0);
+    objectSha256 = sha256;
 
     const [r1, r2] = await Promise.all([
       completeMemoryUpload("neidyejosewedding", intent.photoId, completeReq, {}, { now: duringWedding }),

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { addAbortSignal, Readable } from "node:stream";
 import {
   S3Client,
   PutObjectCommand,
@@ -9,12 +11,16 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type {
   MemoriesStorageProvider,
   ObjectInfo,
+  ObjectVerification,
   SignedDownloadUrlOptions,
   SignedDownloadUrlResult,
   SignedUploadUrlOptions,
   SignedUploadUrlResult,
 } from "./types";
-import { assertCanonicalStoragePath } from "./path-security";
+import { assertCanonicalStoragePath, isImmutableMemoryPath } from "./path-security";
+
+const VERIFICATION_TIMEOUT_MS = 45_000;
+const MAGIC_BYTES_LIMIT = 512;
 
 export type R2Config = {
   accessKeyId: string;
@@ -85,18 +91,26 @@ export class R2MemoriesStorageProvider implements MemoriesStorageProvider {
   async createSignedUploadUrl(options: SignedUploadUrlOptions): Promise<SignedUploadUrlResult> {
     assertCanonicalStoragePath(options.storagePath);
 
+    const immutable = isImmutableMemoryPath(options.storagePath);
     const command = new PutObjectCommand({
       Bucket: this.bucketName,
       Key: options.storagePath,
       ContentType: options.contentType,
+      IfNoneMatch: immutable ? "*" : undefined,
     });
 
     const uploadUrl = await getSignedUrl(this.client, command, {
       expiresIn: options.expiresInSeconds,
-      unhoistableHeaders: new Set(["content-type"]),
+      unhoistableHeaders: new Set(["content-type", "if-none-match"]),
+      signableHeaders: immutable ? new Set(["content-type", "if-none-match"]) : undefined,
     });
 
-    return { uploadUrl };
+    if (!immutable) return { uploadUrl };
+    const signedHeaders = new URL(uploadUrl).searchParams.get("X-Amz-SignedHeaders")?.split(";");
+    if (!signedHeaders?.includes("if-none-match") || !signedHeaders.includes("content-type")) {
+      throw new Error("R2 did not sign the required upload headers.");
+    }
+    return { uploadUrl, ifNoneMatch: "*" };
   }
 
   async createSignedDownloadUrl(options: SignedDownloadUrlOptions): Promise<SignedDownloadUrlResult> {
@@ -168,8 +182,43 @@ export class R2MemoriesStorageProvider implements MemoriesStorageProvider {
     }
   }
 
+  async verifyObject(storagePath: string, expectedBytes: number): Promise<ObjectVerification | null> {
+    assertCanonicalStoragePath(storagePath);
+
+    const abortSignal = AbortSignal.timeout(VERIFICATION_TIMEOUT_MS);
+    const response = await this.client.send(new GetObjectCommand({
+      Bucket: this.bucketName,
+      Key: storagePath,
+    }), { abortSignal });
+    const body = response.Body;
+    if (!(body instanceof Readable)) return null;
+    try {
+      if (response.ContentLength !== expectedBytes || response.ContentEncoding) return null;
+
+      const hash = createHash("sha256");
+      const prefix = Buffer.alloc(Math.min(MAGIC_BYTES_LIMIT, expectedBytes));
+      let byteLength = 0;
+      for await (const chunk of addAbortSignal(abortSignal, body) as AsyncIterable<Buffer | Uint8Array>) {
+        const nextLength = byteLength + chunk.byteLength;
+        if (abortSignal.aborted || nextLength > expectedBytes) return null;
+        if (byteLength < prefix.length) {
+          prefix.set(chunk.subarray(0, prefix.length - byteLength), byteLength);
+        }
+        hash.update(chunk);
+        byteLength = nextLength;
+      }
+      if (byteLength !== expectedBytes) return null;
+      return { contentType: response.ContentType, byteLength, prefix, sha256: hash.digest("hex") };
+    } finally {
+      body.destroy();
+    }
+  }
+
   async remove(storagePath: string): Promise<void> {
     assertCanonicalStoragePath(storagePath);
+    if (isImmutableMemoryPath(storagePath)) {
+      throw new Error("Removal requires the immutable memories retention workflow.");
+    }
 
     try {
       const command = new DeleteObjectCommand({

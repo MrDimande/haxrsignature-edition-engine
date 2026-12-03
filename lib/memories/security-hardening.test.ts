@@ -7,8 +7,9 @@ import { GET as exportZipGet } from "../../app/api/memories/export-zip/route";
 import { GET as leaderboardGet } from "../../app/api/memories/leaderboard/route";
 import { POST as uploadIntentPost } from "../../app/api/memories/upload-intent/route";
 import { __setEditionDatabaseProviderForTests } from "@lib/db";
+import { NeonDatabaseProvider } from "@lib/db/neon-provider";
 import type { EditionDatabaseProvider } from "@lib/db/types";
-import { __setMemoriesStorageProviderForTests } from "./storage";
+import { __setMemoriesStorageProviderForTests, IMMUTABLE_PATH_REGEX } from "./storage";
 import { listMemories } from "./gallery";
 import {
   createMemoryUploadIntent,
@@ -286,6 +287,66 @@ describe("Phase 1 Security Hardening — Public Gallery Filtering & Upload Pipel
     await listMemories("jessicasamuelwedding");
     assert.ok(requested.length === 1);
     assert.equal(requested[0].allowedStatuses?.includes("rejected"), false);
+  });
+
+  it("signs only the exact bound Neidy album key and keeps other events' historical reads", async () => {
+    const slug = "neidyejosewedding";
+    const otherSlug = "jessicasamuelwedding";
+    const photoId = "67a29bbd-6840-43c8-8b8e-31865023bf51";
+    const bound = `${slug}/immutable/${photoId}/${"a".repeat(64)}/original.jpg`;
+    const legacy = `${otherSlug}/${photoId}/original.jpg`;
+    const signed: string[] = [];
+
+    __setEditionDatabaseProviderForTests(createMockDb({
+      listMemoriesPhotos: async (event, _limit, options) => {
+        if (event === slug) {
+          assert.equal(options?.requireImmutableStoragePath, true);
+          assert.deepEqual(options?.allowedStatuses, ["approved"]);
+        } else {
+          assert.equal(options?.requireImmutableStoragePath, undefined);
+        }
+        const paths = event === slug ? [
+          `${slug}/${photoId}/original.jpg`,
+          bound,
+          bound.replace(photoId, "3ca14cb1-45db-47c2-8a8c-17ea0b7d1680"),
+          legacy,
+        ] : [legacy];
+        return paths.map((storage_path) => ({
+          id: photoId, caption: null, guest_name: null, challenge_id: null, table_id: null,
+          created_at: "2026-12-05T12:00:00Z", content_type: "image/jpeg", storage_path,
+        }));
+      },
+    }));
+    __setMemoriesStorageProviderForTests({
+      providerName: "r2-s3",
+      createSignedUploadUrl: async () => assert.fail("Gallery cannot prepare an upload"),
+      createSignedDownloadUrl: async ({ storagePath }) => {
+        signed.push(storagePath);
+        return { downloadUrl: "https://example.invalid/fixture" };
+      },
+      getObjectInfo: async () => ({ exists: false }),
+      readObjectPrefix: async () => null,
+      remove: async () => assert.fail("Gallery cannot delete"),
+    });
+
+    assert.equal((await listMemories(slug)).length, 1);
+    assert.equal((await listMemories(otherSlug)).length, 1);
+    assert.deepEqual(signed, [bound, legacy]);
+
+    const queries: Array<{ sql: string; params: unknown[] }> = [];
+    const neon = new NeonDatabaseProvider({
+      queryFn: async (sql, params) => {
+        queries.push({ sql, params: params ?? [] });
+        return { rows: [] };
+      },
+    });
+    await neon.listMemoriesPhotos(slug, 5, { requireImmutableStoragePath: true });
+    await neon.countMemoriesPhotos(slug, { requireImmutableStoragePath: true });
+    assert.equal(queries.length, 2);
+    for (const { sql, params } of queries) {
+      assert.match(sql, /split_part\(storage_path, '\/', 3\) = id::text/);
+      assert.equal(params.at(-1), IMMUTABLE_PATH_REGEX.source);
+    }
   });
 
   it("createMemoryUploadIntent enforces temporal window when opensAt/closesAt are configured and returns resolvedContentType", async () => {

@@ -7,16 +7,23 @@ import type {
   SignedUploadUrlOptions,
   SignedUploadUrlResult,
 } from "./types";
-import { assertCanonicalStoragePath } from "./path-security";
+import { assertCanonicalStoragePath, isImmutableMemoryPath } from "./path-security";
 
 export const SUPABASE_MEMORIES_BUCKET = "wedding-photos";
+
+function assertLegacyStoragePath(storagePath: string): void {
+  assertCanonicalStoragePath(storagePath);
+  if (isImmutableMemoryPath(storagePath)) {
+    throw new Error("Immutable memories are only available in R2.");
+  }
+}
 
 export class SupabaseMemoriesStorageProvider implements MemoriesStorageProvider {
   readonly providerName = "supabase" as const;
   private readonly bucketName = SUPABASE_MEMORIES_BUCKET;
 
   async createSignedUploadUrl(options: SignedUploadUrlOptions): Promise<SignedUploadUrlResult> {
-    assertCanonicalStoragePath(options.storagePath);
+    assertLegacyStoragePath(options.storagePath);
     const supabase = createAdminClient();
     const { data, error } = await supabase.storage
       .from(this.bucketName)
@@ -32,7 +39,7 @@ export class SupabaseMemoriesStorageProvider implements MemoriesStorageProvider 
   }
 
   async createSignedDownloadUrl(options: SignedDownloadUrlOptions): Promise<SignedDownloadUrlResult> {
-    assertCanonicalStoragePath(options.storagePath);
+    assertLegacyStoragePath(options.storagePath);
     const supabase = createAdminClient();
     const { data, error } = await supabase.storage
       .from(this.bucketName)
@@ -48,7 +55,7 @@ export class SupabaseMemoriesStorageProvider implements MemoriesStorageProvider 
   }
 
   async getObjectInfo(storagePath: string): Promise<ObjectInfo> {
-    assertCanonicalStoragePath(storagePath);
+    assertLegacyStoragePath(storagePath);
     const supabase = createAdminClient();
     const segments = storagePath.split("/");
     const folder = segments.slice(0, -1).join("/");
@@ -75,7 +82,7 @@ export class SupabaseMemoriesStorageProvider implements MemoriesStorageProvider 
   }
 
   async readObjectPrefix(storagePath: string, maxBytes: number): Promise<Uint8Array | null> {
-    assertCanonicalStoragePath(storagePath);
+    assertLegacyStoragePath(storagePath);
     const supabase = createAdminClient();
     const { data, error } = await supabase.storage
       .from(this.bucketName)
@@ -90,7 +97,7 @@ export class SupabaseMemoriesStorageProvider implements MemoriesStorageProvider 
   }
 
   async remove(storagePath: string): Promise<void> {
-    assertCanonicalStoragePath(storagePath);
+    assertLegacyStoragePath(storagePath);
     const supabase = createAdminClient();
     const { error } = await supabase.storage.from(this.bucketName).remove([storagePath]);
     if (error) {

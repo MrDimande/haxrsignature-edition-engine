@@ -20,6 +20,9 @@ import {
   STORAGE_WRITE_FROZEN_MESSAGE,
   getMemoriesStorageProvider,
   assertCanonicalStoragePath,
+  getImmutableMemorySha256,
+  IMMUTABLE_MEMORY_SLUG,
+  MEMORY_SHA256_REGEX,
 } from "./storage";
 
 // ──────────────────────────────────────────────
@@ -31,6 +34,7 @@ export type MemoryUploadIntentInput = {
   fileName: string;
   contentType: string;
   fileSizeBytes: number;
+  sha256?: string;
   guestName?: string;
   caption?: string;
   challengeId?: string;
@@ -46,6 +50,7 @@ export type MemoryUploadIntentResult =
       storagePath: string;
       expiresAt: string;
       resolvedContentType: string;
+      ifNoneMatch?: "*";
     }
   | { success: false; error: string; code?: string; retryAfterSeconds?: number };
 
@@ -307,16 +312,63 @@ export async function createMemoryUploadIntent(
   }
 
   const photoId = randomUUID();
-  const storagePath = buildStoragePath(photoId, resolvedType, storageSlug);
-  if (!storagePath) {
+  const legacyPath = buildStoragePath(photoId, resolvedType, storageSlug);
+  if (!legacyPath) {
     return { success: false, error: "Tipo de ficheiro inválido." };
   }
 
+  const immutable = storageSlug === IMMUTABLE_MEMORY_SLUG;
+  const sha256 = input.sha256 ?? "";
+  if (immutable && !MEMORY_SHA256_REGEX.test(sha256)) {
+    return { success: false, error: "Não foi possível preparar o ficheiro.", code: "INVALID_DIGEST" };
+  }
+  const storagePath = immutable
+    ? `${storageSlug}/immutable/${photoId}/${sha256}/${legacyPath.split("/").pop()}`
+    : legacyPath;
   assertCanonicalStoragePath(storagePath);
 
   const nowMs = (options?.now ?? new Date()).getTime();
   const expiresAt = nowMs + config.uploadIntentTtlSeconds * 1000;
   const expiresAtIso = new Date(expiresAt).toISOString();
+
+  let uploadUrl: string;
+  let ifNoneMatch: "*" | undefined;
+
+  if (!immutable && legacySignedUploadUrlTestSeam) {
+    const signed = await legacySignedUploadUrlTestSeam(bucketName, storagePath);
+    if (!signed.signedUrl) {
+      return {
+        success: false,
+        error: "Não foi possível preparar o envio.",
+        code: "STORAGE_ERROR",
+      };
+    }
+    uploadUrl = signed.signedUrl;
+  } else {
+    try {
+      const provider = getMemoriesStorageProvider();
+      if (immutable && (provider.providerName !== "r2-s3" || !provider.verifyObject)) {
+        throw new Error("Immutable upload requires R2 verification.");
+      }
+      const signed = await provider.createSignedUploadUrl({
+        storagePath,
+        contentType: resolvedType,
+        expiresInSeconds: config.uploadIntentTtlSeconds,
+      });
+      if (immutable && signed.ifNoneMatch !== "*") {
+        throw new Error("Immutable upload requires a signed If-None-Match header.");
+      }
+      uploadUrl = signed.uploadUrl;
+      ifNoneMatch = signed.ifNoneMatch;
+    } catch {
+      console.error("[Memories] upload intent storage provider error");
+      return {
+        success: false,
+        error: "Não foi possível preparar o envio.",
+        code: "STORAGE_ERROR",
+      };
+    }
+  }
 
   try {
     await getPhotoUploadIntentRepository().create({
@@ -337,37 +389,6 @@ export async function createMemoryUploadIntent(
     };
   }
 
-  let uploadUrl: string;
-
-  if (legacySignedUploadUrlTestSeam) {
-    const signed = await legacySignedUploadUrlTestSeam(bucketName, storagePath);
-    if (!signed.signedUrl) {
-      return {
-        success: false,
-        error: "Não foi possível preparar o envio.",
-        code: "STORAGE_ERROR",
-      };
-    }
-    uploadUrl = signed.signedUrl;
-  } else {
-    try {
-      const provider = getMemoriesStorageProvider();
-      const signed = await provider.createSignedUploadUrl({
-        storagePath,
-        contentType: resolvedType,
-        expiresInSeconds: config.uploadIntentTtlSeconds,
-      });
-      uploadUrl = signed.uploadUrl;
-    } catch (err: any) {
-      console.error("[Memories] upload intent storage provider error:", err?.message || err);
-      return {
-        success: false,
-        error: "Não foi possível preparar o envio.",
-        code: "STORAGE_ERROR",
-      };
-    }
-  }
-
   return {
     success: true,
     photoId,
@@ -375,6 +396,7 @@ export async function createMemoryUploadIntent(
     storagePath,
     expiresAt: expiresAtIso,
     resolvedContentType: resolvedType,
+    ifNoneMatch,
   };
 }
 
@@ -456,6 +478,10 @@ export async function completeMemoryUpload(
 
   const repo = getPhotoUploadIntentRepository();
   const supportsPeek = typeof repo.getById === "function";
+  const immutable = storageSlug === IMMUTABLE_MEMORY_SLUG;
+  if (immutable && !supportsPeek) {
+    return { success: false, error: "Serviço temporariamente indisponível.", code: "SERVICE_UNAVAILABLE" };
+  }
   const now = options?.now ?? new Date();
   const nowIso = now.toISOString();
 
@@ -479,6 +505,14 @@ export async function completeMemoryUpload(
 
     if (!peeked) {
       return { success: false, error: "Pedido de envio expirado.", code: "INTENT_EXPIRED" };
+    }
+
+    if (immutable && (
+      peeked.slug !== storageSlug ||
+      peeked.bucketName !== bucketName ||
+      !getImmutableMemorySha256(peeked.storagePath, photoId, storageSlug)
+    )) {
+      return { success: false, error: "Inicie um novo envio do ficheiro.", code: "INTENT_EXPIRED" };
     }
 
     if (peeked.status === "consumed") {
@@ -518,6 +552,7 @@ export async function completeMemoryUpload(
 
   if (
     intent.slug !== storageSlug ||
+    intent.bucketName !== bucketName ||
     !intent.storagePath.startsWith(`${storageSlug}/`)
   ) {
     return { success: false, error: "Pedido de envio inválido.", code: "INVALID_INTENT" };
@@ -527,56 +562,48 @@ export async function completeMemoryUpload(
 
   const provider = getMemoriesStorageProvider();
 
-  let objectInfo;
-  try {
-    objectInfo = await provider.getObjectInfo(intent.storagePath);
-  } catch (err: any) {
-    console.error("[Memories] getObjectInfo error:", err?.message || err);
-    return {
-      success: false,
-      error: "Não foi possível confirmar o envio.",
-      code: "UPLOAD_MISSING",
-    };
-  }
-
-  if (!objectInfo.exists || objectInfo.contentLength === undefined) {
-    return {
-      success: false,
-      error: "Não foi possível confirmar o envio.",
-      code: "UPLOAD_MISSING",
-    };
-  }
-
-  const actualSizeBytes = objectInfo.contentLength;
-
-  const sizeError = validateEventFileSize(actualSizeBytes, intent.contentType, config);
-  if (sizeError || actualSizeBytes > intent.declaredFileSizeBytes) {
-    await provider.remove(intent.storagePath);
-    if (supportsPeek) {
-      await repo.consume({ photoId, slug: storageSlug, bucketName, nowIso }).catch(() => null);
+  let actualSizeBytes: number;
+  if (immutable) {
+    if (provider.providerName !== "r2-s3" || !provider.verifyObject) {
+      return { success: false, error: "Serviço temporariamente indisponível.", code: "SERVICE_UNAVAILABLE" };
     }
-    return {
-      success: false,
-      error:
-        sizeError ??
-        `O ficheiro excede o limite de ${formatMegabytes(
-          maxBytesForConfigContentType(intent.contentType, config)
-        )} MB.`,
-    };
-  }
+    const sizeError = validateEventFileSize(intent.declaredFileSizeBytes, intent.contentType, config);
+    if (sizeError) return { success: false, error: sizeError, code: "INVALID_INTENT" };
 
-  // Bounded read dos primeiros 512 bytes para validação atómica de magic bytes
-  const prefixBytes = await provider.readObjectPrefix(intent.storagePath, 512);
-  if (!prefixBytes || !matchesMagicBytes(prefixBytes, intent.contentType)) {
-    await provider.remove(intent.storagePath);
-    if (supportsPeek) {
-      await repo.consume({ photoId, slug: storageSlug, bucketName, nowIso }).catch(() => null);
+    let verification;
+    try {
+      verification = await provider.verifyObject(intent.storagePath, intent.declaredFileSizeBytes);
+    } catch {
+      console.error("[Memories] immutable object verification failed");
+      return {
+        success: false,
+        error: "Não foi possível confirmar o envio. Tente novamente.",
+        code: "SERVICE_UNAVAILABLE",
+      };
     }
-    return {
-      success: false,
-      error: "Tipo de ficheiro inválido.",
-      code: "INVALID_SIGNATURE",
-    };
+
+    if (
+      !verification ||
+      verification.byteLength !== intent.declaredFileSizeBytes ||
+      verification.contentType !== intent.contentType ||
+      verification.sha256 !== getImmutableMemorySha256(intent.storagePath, photoId, storageSlug) ||
+      !matchesMagicBytes(verification.prefix, intent.contentType)
+    ) {
+      return {
+        success: false,
+        error: "Não foi possível verificar a integridade do ficheiro. Inicie um novo envio.",
+        code: "INVALID_SIGNATURE",
+      };
+    }
+    actualSizeBytes = verification.byteLength;
+  } else {
+    const legacyVerification = await validateLegacyMemoryObject(
+      provider, intent, config, supportsPeek
+        ? () => repo.consume({ photoId, slug: storageSlug, bucketName, nowIso }).catch(() => null)
+        : undefined
+    );
+    if (!legacyVerification.success) return legacyVerification;
+    actualSizeBytes = legacyVerification.size;
   }
 
   const originalFilename = intent.storagePath.split("/").pop() ?? "original.jpg";
@@ -605,15 +632,67 @@ export async function completeMemoryUpload(
   }
 
   if (supportsPeek) {
-    await repo.consume({
-      photoId,
-      slug: storageSlug,
-      bucketName,
-      nowIso,
-    }).catch(() => null);
+    await repo.consume({ photoId, slug: storageSlug, bucketName, nowIso }).catch(() => null);
   }
 
   return { success: true };
+}
+
+async function validateLegacyMemoryObject(
+  provider: ReturnType<typeof getMemoriesStorageProvider>,
+  intent: { storagePath: string; contentType: string; declaredFileSizeBytes: number },
+  config: MemoriesEventConfig,
+  consumeInvalidIntent?: () => Promise<unknown>
+): Promise<{ success: true; size: number } | { success: false; error: string; code?: string }> {
+  let objectInfo;
+  try {
+    objectInfo = await provider.getObjectInfo(intent.storagePath);
+  } catch (err: any) {
+    console.error("[Memories] getObjectInfo error:", err?.message || err);
+    return {
+      success: false,
+      error: "Não foi possível confirmar o envio.",
+      code: "UPLOAD_MISSING",
+    };
+  }
+
+  if (!objectInfo.exists || objectInfo.contentLength === undefined) {
+    return {
+      success: false,
+      error: "Não foi possível confirmar o envio.",
+      code: "UPLOAD_MISSING",
+    };
+  }
+
+  const actualSizeBytes = objectInfo.contentLength;
+
+  const sizeError = validateEventFileSize(actualSizeBytes, intent.contentType, config);
+  if (sizeError || actualSizeBytes > intent.declaredFileSizeBytes) {
+    await provider.remove(intent.storagePath);
+    await consumeInvalidIntent?.();
+    return {
+      success: false,
+      error:
+        sizeError ??
+        `O ficheiro excede o limite de ${formatMegabytes(
+          maxBytesForConfigContentType(intent.contentType, config)
+        )} MB.`,
+    };
+  }
+
+  // Como nos fluxos anteriores, validar a assinatura do formato numa leitura limitada.
+  const prefixBytes = await provider.readObjectPrefix(intent.storagePath, 512);
+  if (!prefixBytes || !matchesMagicBytes(prefixBytes, intent.contentType)) {
+    await provider.remove(intent.storagePath);
+    await consumeInvalidIntent?.();
+    return {
+      success: false,
+      error: "Tipo de ficheiro inválido.",
+      code: "INVALID_SIGNATURE",
+    };
+  }
+
+  return { success: true, size: actualSizeBytes };
 }
 
 // ──────────────────────────────────────────────

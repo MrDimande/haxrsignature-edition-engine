@@ -1,4 +1,5 @@
 import { getNeonPool } from './neon-client';
+import { IMMUTABLE_PATH_REGEX } from '@lib/memories/storage/path-security';
 import type {
   EditionDatabaseProvider,
   PublicMemoryPhotoRow,
@@ -6,6 +7,7 @@ import type {
   MemoriesStatusCounts,
   ListMemoriesPhotosOptions,
   AdminListMemoriesPhotosOptions,
+  MemoryModerationTransition,
   ModerationStatus,
   InsertPendingPhotoInput,
   CreatePhotoUploadIntentRecordInput,
@@ -29,6 +31,25 @@ function normalizeAllowedStatuses(allowed?: readonly ModerationStatus[]): Modera
   }
   const filtered = allowed.filter((status) => VALID_MODERATION_STATUSES.has(status));
   return Array.from(new Set(filtered));
+}
+
+function mapAdminMemoryPhoto(
+  r: Omit<AdminMemoryPhotoRow, 'created_at'> & { created_at: string | Date }
+): AdminMemoryPhotoRow {
+  return {
+    id: r.id,
+    caption: r.caption,
+    guest_name: r.guest_name,
+    challenge_id: r.challenge_id,
+    table_id: r.table_id,
+    created_at: typeof r.created_at === 'object' && r.created_at ? r.created_at.toISOString() : String(r.created_at),
+    storage_path: r.storage_path,
+    content_type: r.content_type,
+    moderation_status: r.moderation_status,
+    file_size_bytes: Number(r.file_size_bytes ?? 0),
+    original_filename: r.original_filename ?? 'original.jpg',
+    participant_id: r.participant_id ?? null,
+  };
 }
 
 export class NeonDatabaseProvider implements EditionDatabaseProvider {
@@ -62,16 +83,23 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
     const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 1000);
     const safeOffset = Math.max(0, Math.trunc(options?.offset ?? 0));
 
+    const params: unknown[] = [slug, safeLimit, statuses, safeOffset];
+    const integrityFilter = options?.requireImmutableStoragePath
+      ? "AND storage_path ~ $5 AND split_part(storage_path, '/', 3) = id::text"
+      : "";
+    if (integrityFilter) params.push(IMMUTABLE_PATH_REGEX.source);
+
     const query = `
       SELECT id, caption, guest_name, challenge_id, table_id, created_at, storage_path, content_type
       FROM wedding_photos
       WHERE invitation_slug = $1
         AND moderation_status = ANY($3::text[])
+        ${integrityFilter}
       ORDER BY created_at DESC
       LIMIT $2
       OFFSET $4
     `;
-    const res = await this.query(query, [slug, safeLimit, statuses, safeOffset]);
+    const res = await this.query(query, params);
     return res.rows.map((r: any) => ({
       id: r.id,
       caption: r.caption,
@@ -88,14 +116,21 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
     const statuses = normalizeAllowedStatuses(options?.allowedStatuses);
     if (statuses.length === 0) return 0;
 
+    const params: unknown[] = [slug, statuses];
+    const integrityFilter = options?.requireImmutableStoragePath
+      ? "AND storage_path ~ $3 AND split_part(storage_path, '/', 3) = id::text"
+      : "";
+    if (integrityFilter) params.push(IMMUTABLE_PATH_REGEX.source);
+
     const res = await this.query(
       `
         SELECT COUNT(*)::int AS total
         FROM wedding_photos
         WHERE invitation_slug = $1
           AND moderation_status = ANY($2::text[])
+          ${integrityFilter}
       `,
-      [slug, statuses]
+      params
     );
     return Number(res.rows[0]?.total ?? 0);
   }
@@ -118,27 +153,42 @@ export class NeonDatabaseProvider implements EditionDatabaseProvider {
         FROM wedding_photos
         WHERE invitation_slug = $1
           AND moderation_status = ANY($2::text[])
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT $3
         OFFSET $4
       `,
       [slug, statusFilter, safeLimit, safeOffset]
     );
 
-    return res.rows.map((r: any) => ({
-      id: r.id,
-      caption: r.caption,
-      guest_name: r.guest_name,
-      challenge_id: r.challenge_id,
-      table_id: r.table_id,
-      created_at: typeof r.created_at === 'object' && r.created_at ? r.created_at.toISOString() : String(r.created_at),
-      storage_path: r.storage_path,
-      content_type: r.content_type,
-      moderation_status: r.moderation_status,
-      file_size_bytes: Number(r.file_size_bytes ?? 0),
-      original_filename: r.original_filename ?? 'original.jpg',
-      participant_id: r.participant_id ?? null,
-    }));
+    return res.rows.map(mapAdminMemoryPhoto);
+  }
+
+  async getMemoryForStudio(slug: string, id: string): Promise<AdminMemoryPhotoRow | null> {
+    const res = await this.query(
+      `
+        SELECT id, caption, guest_name, challenge_id, table_id, created_at, storage_path,
+               content_type, moderation_status, file_size_bytes, original_filename, participant_id
+        FROM wedding_photos
+        WHERE invitation_slug = $1 AND id = $2
+      `,
+      [slug, id]
+    );
+    const row = res.rows[0];
+    return row ? mapAdminMemoryPhoto(row) : null;
+  }
+
+  async compareAndSetMemoryModeration(input: MemoryModerationTransition): Promise<boolean> {
+    const res = await this.query(
+      `
+        UPDATE wedding_photos
+        SET moderation_status = $5
+        WHERE invitation_slug = $1 AND id = $2
+          AND storage_path = $3 AND moderation_status = $4
+        RETURNING id
+      `,
+      [input.slug, input.id, input.storagePath, input.expectedStatus, input.status]
+    );
+    return res.rows.length === 1;
   }
 
   async countMemoriesByStatus(slug: string): Promise<MemoriesStatusCounts> {

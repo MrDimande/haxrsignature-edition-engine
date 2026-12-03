@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     const fileName = typeof record.fileName === "string" ? record.fileName.trim() : "";
     // Alguns browsers móveis entregam File.type vazio. O serviço infere o MIME pela extensão.
     const contentType = typeof record.contentType === "string" ? record.contentType.trim() : "";
+    const sha256 = typeof record.sha256 === "string" ? record.sha256 : undefined;
     const fileSizeRaw = record.fileSizeBytes;
     const fileSizeBytes = typeof fileSizeRaw === "number" ? fileSizeRaw : Number(fileSizeRaw);
     const guestName = typeof record.guestName === "string" ? record.guestName.trim() : undefined;
@@ -69,6 +70,7 @@ export async function POST(request: Request) {
         fileName,
         contentType,
         fileSizeBytes,
+        sha256,
         guestName: guestName || undefined,
         caption: caption || undefined,
         challengeId: challengeId || undefined,
@@ -80,7 +82,8 @@ export async function POST(request: Request) {
 
     if (!result.success) {
       const status =
-        result.code === STORAGE_WRITE_FROZEN_CODE
+        result.code === STORAGE_WRITE_FROZEN_CODE ||
+        result.code === "SERVICE_UNAVAILABLE" || result.code === "STORAGE_ERROR"
           ? 503
           : result.code === "RATE_LIMITED"
             ? 429

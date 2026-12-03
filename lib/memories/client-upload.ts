@@ -1,6 +1,7 @@
 "use client";
 
 import { memoriesFetch } from "@lib/memories/client-session";
+import { IMMUTABLE_MEMORY_SLUG } from "./storage/path-security";
 
 export type ClientMemoryUploadOptions = {
   slug: string;
@@ -30,8 +31,19 @@ export type ClientMemoryUploadOutcome =
     };
 
 function isNetworkFailure(err: unknown): boolean {
-  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
   return err instanceof TypeError;
+}
+
+async function retryInterruptedRequest(send: () => Promise<Response>): Promise<Response> {
+  try {
+    return await send();
+  } catch (error) {
+    if (!(error instanceof TypeError) || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+      throw error;
+    }
+    return send();
+  }
 }
 
 /**
@@ -49,7 +61,7 @@ export async function uploadMemoryClient({
   caption,
   participantId,
 }: ClientMemoryUploadOptions): Promise<ClientMemoryUploadOutcome> {
-  if (typeof navigator !== "undefined" && !navigator.onLine) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return {
       status: "queued-offline",
       message: "Sem ligação à internet neste momento.",
@@ -57,6 +69,20 @@ export async function uploadMemoryClient({
   }
 
   try {
+    const immutable = slug === IMMUTABLE_MEMORY_SLUG;
+    let sha256: string | undefined;
+    if (immutable) {
+      if (!globalThis.crypto?.subtle) {
+        return {
+          status: "error",
+          error: "Abra o convite numa ligação segura para enviar a sua memória.",
+          retryable: false,
+        };
+      }
+      const digest = await globalThis.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+
     const intentRes = await memoriesFetch(slug, "/api/memories/upload-intent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -65,6 +91,7 @@ export async function uploadMemoryClient({
         fileName: file.name,
         contentType: file.type,
         fileSizeBytes: file.size,
+        sha256,
         guestName,
         caption,
         challengeId,
@@ -84,21 +111,34 @@ export async function uploadMemoryClient({
       };
     }
 
-    const { photoId, uploadUrl, resolvedContentType } = intentData;
+    const { photoId, uploadUrl, resolvedContentType, ifNoneMatch } = intentData;
+    if (immutable && ifNoneMatch !== "*") {
+      return {
+        status: "error",
+        error: "Não foi possível preparar um envio seguro. Tente novamente.",
+        code: "STORAGE_PUT_FAILED",
+        retryable: true,
+      };
+    }
     const putContentType =
       (typeof resolvedContentType === "string" && resolvedContentType) ||
       file.type ||
       "image/jpeg";
 
-    const storageRes = await fetch(uploadUrl, {
+    const put = () => fetch(uploadUrl, {
       method: "PUT",
       headers: {
         "Content-Type": putContentType,
+        ...(ifNoneMatch === "*" ? { "If-None-Match": "*" } : {}),
       },
       body: file,
     });
+    const storageRes = immutable ? await retryInterruptedRequest(put) : await put();
 
-    if (!storageRes.ok) {
+    // R2 may already have committed this key after losing the response to the first PUT.
+    // A bucket lock can produce 409 instead of the ordinary create-only response 412.
+    const shouldVerify = immutable && (storageRes.status === 412 || storageRes.status === 409);
+    if (!storageRes.ok && !shouldVerify) {
       return {
         status: "error",
         error: "Falha na transferência do ficheiro. Verifique a sua ligação e tente novamente.",
@@ -107,7 +147,7 @@ export async function uploadMemoryClient({
       };
     }
 
-    const completeRes = await memoriesFetch(slug, "/api/memories/complete", {
+    const complete = () => memoriesFetch(slug, "/api/memories/complete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -121,6 +161,7 @@ export async function uploadMemoryClient({
       }),
     });
 
+    const completeRes = immutable ? await retryInterruptedRequest(complete) : await complete();
     const completeData = await completeRes.json().catch(() => ({}));
     if (!completeRes.ok || !completeData.success) {
       return {

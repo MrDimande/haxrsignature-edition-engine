@@ -15,6 +15,7 @@ export type SignedUploadUrlOptions = {
 
 export type SignedUploadUrlResult = {
   uploadUrl: string;
+  ifNoneMatch?: "*";
 };
 
 export type SignedDownloadUrlOptions = {
@@ -33,6 +34,13 @@ export type ObjectInfo = {
   etag?: string;
 };
 
+export type ObjectVerification = {
+  contentType: string | undefined;
+  byteLength: number;
+  prefix: Uint8Array;
+  sha256: string;
+};
+
 export interface MemoriesStorageProvider {
   readonly providerName: SupportedStorageProvider;
 
@@ -47,6 +55,9 @@ export interface MemoriesStorageProvider {
 
   /** Leitura de prefixo de bytes delimitado (range) para validação de magic bytes */
   readObjectPrefix(storagePath: string, maxBytes: number): Promise<Uint8Array | null>;
+
+  /** Lê um único objecto até ao limite declarado e calcula o digest dos bytes recebidos. */
+  verifyObject?(storagePath: string, expectedBytes: number): Promise<ObjectVerification | null>;
 
   /** Elimina fisicamente um objecto exacto do balde */
   remove(storagePath: string): Promise<void>;

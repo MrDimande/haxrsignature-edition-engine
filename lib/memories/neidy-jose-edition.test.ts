@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { resolveMemoriesConfig, isWithinMemoriesWindow } from "./config";
 import { getMemoriesEventProfile } from "./events/registry";
 import { getParticipantProgress } from "./leaderboard";
-import { createMemoryUploadIntent, __setSignedUploadUrlForMemoriesTests } from "./upload";
+import { createMemoryUploadIntent } from "./upload";
+import { __setMemoriesStorageProviderForTests, R2MemoriesStorageProvider } from "./storage";
 import { __setEditionDatabaseProviderForTests } from "@lib/db";
 import type { EditionDatabaseProvider } from "@lib/db/types";
 import { __setPhotoUploadIntentRepositoryForTests } from "@lib/jessica-samuel-wedding/photo-wall/upload-intent-store";
@@ -29,7 +30,7 @@ function mockDb(): EditionDatabaseProvider {
 afterEach(() => {
   __setEditionDatabaseProviderForTests(null);
   __setPhotoUploadIntentRepositoryForTests(null);
-  __setSignedUploadUrlForMemoriesTests(null);
+  __setMemoriesStorageProviderForTests(null);
   __setPublicMutationRateLimitForTests(null);
 });
 
@@ -92,8 +93,11 @@ describe("Phase 3 — Neidy & José Wedding Edition (neidyejosewedding/memorias)
       create: async () => {},
       consume: async () => null,
     });
-    __setSignedUploadUrlForMemoriesTests(async () => ({
-      signedUrl: "https://example.com/signed-nj",
+    __setMemoriesStorageProviderForTests(new R2MemoriesStorageProvider({
+      accessKeyId: "fixture-only-id",
+      secretAccessKey: "fixture-only-key",
+      endpoint: "https://example.invalid",
+      bucketName: "synthetic-memories",
     }));
 
     const req = new Request("https://edition.haxrsignature.com/api/memories/upload-intent", {
@@ -136,13 +140,15 @@ describe("Phase 3 — Neidy & José Wedding Edition (neidyejosewedding/memorias)
         contentType: "image/jpeg",
         fileSizeBytes: 2 * 1024 * 1024,
         challengeId: "05",
+        sha256: "a".repeat(64),
       },
       req,
       { now: duringWedding }
     );
     assert.equal(valid.success, true);
     if (valid.success) {
-      assert.equal(valid.storagePath.startsWith("neidyejosewedding/"), true);
+      assert.equal(valid.storagePath.startsWith("neidyejosewedding/immutable/"), true);
+      assert.equal(valid.ifNoneMatch, "*");
     }
   });
 

@@ -4,6 +4,7 @@ export type ModerationStatus = 'pending' | 'approved' | 'rejected';
 
 export type ListMemoriesPhotosOptions = {
   allowedStatuses?: readonly ModerationStatus[];
+  requireImmutableStoragePath?: boolean;
   offset?: number;
 };
 
@@ -98,6 +99,14 @@ export type LeaderboardPhotoRow = {
   moderation_status: string;
 };
 
+export type MemoryModerationTransition = {
+  slug: string;
+  id: string;
+  storagePath: string;
+  expectedStatus: ModerationStatus;
+  status: 'approved' | 'rejected';
+};
+
 export interface EditionDatabaseProvider {
   readonly name: DatabaseProviderName;
   isConfigured(): boolean;
@@ -111,6 +120,8 @@ export interface EditionDatabaseProvider {
     slug: string,
     options?: AdminListMemoriesPhotosOptions
   ): Promise<AdminMemoryPhotoRow[]>;
+  getMemoryForStudio?(slug: string, id: string): Promise<AdminMemoryPhotoRow | null>;
+  compareAndSetMemoryModeration?(input: MemoryModerationTransition): Promise<boolean>;
   countMemoriesByStatus?(slug: string): Promise<MemoriesStatusCounts>;
   insertPendingPhoto(input: InsertPendingPhotoInput): Promise<boolean>;
   checkPhotoExists?(photoId: string, slug: string): Promise<boolean>;

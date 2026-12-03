@@ -5,7 +5,7 @@ import type {
   ModerationStatus,
 } from "@lib/db/types";
 import { getAllowedPublicStatusesForConfig, resolveMemoriesConfig } from "./config";
-import { getMemoriesStorageProvider } from "./storage";
+import { getImmutableMemorySha256, getMemoriesStorageProvider, IMMUTABLE_MEMORY_SLUG } from "./storage";
 
 export type PublicMemoryItem = {
   id: string;
@@ -100,7 +100,8 @@ export async function listMemoriesPage(
   }
 
   const db = getEditionDatabaseProvider();
-  if (!db.isConfigured()) {
+  const requireImmutableStoragePath = config.invitationSlug === IMMUTABLE_MEMORY_SLUG;
+  if (!db.isConfigured() || (requireImmutableStoragePath && db.name !== "neon")) {
     return { items: [], hasMore: false, totalCount: 0 };
   }
 
@@ -112,12 +113,18 @@ export async function listMemoriesPage(
   let totalCount = 0;
 
   try {
+    const filters = requireImmutableStoragePath
+      ? { allowedStatuses, requireImmutableStoragePath }
+      : { allowedStatuses };
     rows = await db.listMemoriesPhotos(config.invitationSlug, safeLimit + 1, {
-      allowedStatuses,
+      ...filters,
       offset: safeOffset,
     });
+    if (requireImmutableStoragePath) {
+      rows = rows.filter((row) => getImmutableMemorySha256(row.storage_path, row.id, config.invitationSlug));
+    }
     if (typeof db.countMemoriesPhotos === "function") {
-      totalCount = await db.countMemoriesPhotos(config.invitationSlug, { allowedStatuses });
+      totalCount = await db.countMemoriesPhotos(config.invitationSlug, filters);
     } else {
       totalCount = safeOffset + rows.length;
     }
