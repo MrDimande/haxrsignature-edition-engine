@@ -29,3 +29,18 @@ Baseline Edition `7ee053e22a4a7fe1b1e81522753e1abde243571e`. HEAD Core `34f33d33
 O proprietário executivo e os operadores Neon/Vercel ficaram confirmados como Alberto Luanica Dimande (Alberto Dimande no registo de operador). Janela confirmada para 3 de Dezembro de 2026, 21h00–23h30, Africa/Maputo. A autorização mantém o preflight como condição de execução.
 
 A nova sessão SQL de leitura usou `neondb_owner`. Isso confirma acesso SQL sob o papel afectado. A demonstração de recuperação por uma identidade administrativa independente continua pendente. A nova amostra voltou a observar uma sessão `edition_runtime`. A classificação UNKNOWN dos bindings de produção mantém-se. Rotação, revogação e intervenções de produção pendentes.
+
+## Actualização — handover Codex → Antigravity (4 de Dezembro de 2026)
+
+Verificação não destrutiva de continuidade executada em 4 de Dezembro de 2026 (após as 00h UTC / 02h+ Africa/Maputo), sem qualquer escrita, rotação, alteração de ambiente ou deploy em produção:
+
+- **Preflight Neon e Vercel (só leitura):**
+  - Identidade Vercel activa confirmada por `vercel whoami`: `aludimande-7792`.
+  - Projecto Neon `HAXR-Business-Suite` (`little-band-06036174`, `free_v3`), branch `production` (`br-wandering-bonus-ay2ex5lx`), papel `neondb_owner` ainda activo (`updated_at: 2026-10-01T15:29:58Z`).
+  - O registo recente de operações (`list_operations`) apresenta apenas ciclos normais de activação e suspensão de compute (`2026-12-03T23:09:01Z`), sem rotação ou intervenção administrativa executada.
+- **Expiração da janela de intervenção:** A janela anteriormente aprovada (3 de Dezembro de 2026, 21h00–23h30, Africa/Maputo) encontra-se expirada. Qualquer rotação, alteração de papel ou correcção de bindings exige **nova aprovação de janela executiva**.
+- **Pendências bloqueantes para encerrar `HAXR-SEC-2026-001`:**
+  1. Demonstração prévia de recuperação administrativa no Neon por identidade independente (sem utilizar `neondb_owner`).
+  2. Inventário e desambiguação completa dos bindings de produção na Vercel (a classificação `UNKNOWN` relativa a runtime vs papel privilegiado `neondb_owner` mantém-se).
+  3. Execução controlada da rotação de credenciais, validação de isolamento de privilégios para `edition_runtime` e verificação pós-rotação dentro de janela aprovada.
+- **Estado do incidente:** `HAXR-SEC-2026-001` permanece **ABERTO**. Estado de publicação da experiência: **NO-GO**.
