@@ -156,7 +156,7 @@ export function studioHeaders(contentType: string) {
     "Cache-Control": "private, no-store, max-age=0",
     "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${feedbackHash}'; connect-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
     "Cross-Origin-Resource-Policy": "same-origin",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
     "X-Robots-Tag": "noindex, nofollow, noarchive",
   });

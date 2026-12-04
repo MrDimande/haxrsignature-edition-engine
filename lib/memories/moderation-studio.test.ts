@@ -222,6 +222,7 @@ test("Moderation Studio access, isolation and identity", async (context) => {
     const html = await res.text();
     assert.equal(res.status, 200);
     assert.match(res.headers.get("content-security-policy") ?? "", /connect-src 'self'/);
+    assert.equal(res.headers.get("referrer-policy"), "same-origin");
     assert.match(html, /id="credentials-form"/);
     assert.match(html, /Emitir credencial/);
     assert.match(html, /Reemitir/);
