@@ -210,4 +210,23 @@ test("Moderation Studio access, isolation and identity", async (context) => {
     assert.match(rejected.headers.get("location") ?? "", /notice=reject/);
     assert.equal(row.moderation_status, "rejected");
   });
+
+  await context.test("renders credential management controls with sanitized recipient list and connect-src 'self'", async () => {
+    const { dependencies } = harness();
+    const gId = "00000000-0000-4000-8000-000000000101";
+    const hId = "00000000-0000-4000-8000-000000000202";
+    const req = get("", true, {
+      "x-haxr-credential-recipients": `${gId}:guest, bad-id:guest, ${hId}:host, ${gId}:operator`,
+    });
+    const res = await getModerationStudio(req, dependencies);
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-security-policy") ?? "", /connect-src 'self'/);
+    assert.match(html, /id="credentials-form"/);
+    assert.match(html, /Emitir credencial/);
+    assert.match(html, /Reemitir/);
+    assert.match(html, /Revogar acesso/);
+    assert.ok(html.includes(gId) && html.includes(hId));
+    assert.ok(!html.includes("bad-id"));
+  });
 });

@@ -57,6 +57,25 @@ function reviewIdentity(storagePath: string, id: string) {
   return getImmutableMemorySha256(storagePath, id, STUDIO_EVENT) ?? LEGACY_VALUE;
 }
 
+type StudioRecipient = {
+  participantId: string;
+  role: "guest" | "host";
+};
+
+function parseCredentialRecipientsHeader(raw: string | null): StudioRecipient[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: StudioRecipient[] = [];
+  for (const part of raw.split(",")) {
+    const [rawId, rawRole] = part.trim().split(":");
+    const id = rawId?.trim().toLowerCase() ?? "";
+    if (!UUID.test(id) || (rawRole !== "guest" && rawRole !== "host") || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ participantId: id, role: rawRole });
+  }
+  return out;
+}
+
 export async function getModerationStudio(
   request: Request,
   dependencies: StudioDependencies = defaults
@@ -72,6 +91,9 @@ export async function getModerationStudio(
   const page = readPage(searchParams);
   const selected = searchParams.get("review");
   const notice = searchParams.get("notice");
+  const credentialRecipients = parseCredentialRecipientsHeader(
+    request.headers.get("x-haxr-credential-recipients")
+  );
 
   try {
     const db = dependencies.getDatabase();
@@ -93,6 +115,7 @@ export async function getModerationStudio(
     return html(renderStudio({
       counts, rows, review: reviewWithIdentity, status, page, pageSize: PAGE_SIZE, notice,
       reviewUnavailable: selected !== null && review === null,
+      credentialRecipients,
     }));
   } catch {
     return html(renderStudio({ status, page, pageSize: PAGE_SIZE, error: true }), 503);

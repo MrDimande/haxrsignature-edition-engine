@@ -1,4 +1,4 @@
-import { privateLabSubmitter, PRIVATE_LAB_EVENT } from "@lib/memories/private-lab";
+import { privateLabAccess, privateLabSubmitterDetailed, PRIVATE_LAB_EVENT } from "@lib/memories/private-lab";
 import { NextResponse } from "next/server";
 import { resolveMemoriesConfig } from "@lib/memories/config";
 import { requireMemoriesGuestSession } from "@lib/memories/guest-session";
@@ -38,10 +38,18 @@ export async function POST(request: Request) {
     }
 
     const guestAuth = requireMemoriesGuestSession(request, config.invitationSlug);
-    const privateActor = config.invitationSlug === PRIVATE_LAB_EVENT
-      ? await privateLabSubmitter(request)
-      : null;
-    if (!guestAuth.ok && !privateActor) return guestAuth.response;
+    const labActive = config.invitationSlug === PRIVATE_LAB_EVENT && Boolean(privateLabAccess(request));
+    const privateResult = labActive ? await privateLabSubmitterDetailed(request) : null;
+    if (!guestAuth.ok && !privateResult?.ok) {
+      if (privateResult && !privateResult.ok) {
+        return NextResponse.json(
+          { success: false, code: privateResult.code, error: privateResult.error },
+          { status: privateResult.status, headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
+      return guestAuth.response;
+    }
+    const privateActor = privateResult?.ok ? privateResult.actor : null;
 
     const photoId = typeof body.photoId === "string" ? body.photoId : "";
     if (privateActor && !privateActor.verifies(photoId, body.intentProof)) {
@@ -80,9 +88,11 @@ export async function POST(request: Request) {
     }
 
     const successMessage =
-      config.galleryModerationPolicy === "approved-only"
-        ? "Momento recebido com sucesso. Após revisão editorial, aparecerá no álbum colectivo."
-        : "Momento guardado com sucesso. Obrigado por nos ajudar a guardar este dia.";
+      config.invitationSlug === PRIVATE_LAB_EVENT
+        ? "Momento recebido com sucesso. Após revisão editorial, ficará guardado no álbum privado dos anfitriões."
+        : config.galleryModerationPolicy === "approved-only"
+          ? "Momento recebido com sucesso. Após revisão editorial, aparecerá no álbum colectivo."
+          : "Momento guardado com sucesso. Obrigado por nos ajudar a guardar este dia.";
 
     return NextResponse.json(
       {
