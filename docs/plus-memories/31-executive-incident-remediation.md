@@ -44,3 +44,34 @@ Verificação não destrutiva de continuidade executada em 4 de Dezembro de 2026
   2. Inventário e desambiguação completa dos bindings de produção na Vercel (a classificação `UNKNOWN` relativa a runtime vs papel privilegiado `neondb_owner` mantém-se).
   3. Execução controlada da rotação de credenciais, validação de isolamento de privilégios para `edition_runtime` e verificação pós-rotação dentro de janela aprovada.
 - **Estado do incidente:** `HAXR-SEC-2026-001` permanece **ABERTO**. Estado de publicação da experiência: **NO-GO**.
+
+## Actualização — Consolidação Release & Preflight Completo (4 de Dezembro de 2026)
+
+Preflight completo em modo exclusivamente de leitura concluído em 4 de Dezembro de 2026 sem qualquer rotação de credenciais, criação/remoção de papéis, escrita em produção, deploy para produção ou aumento de custos (`$0`).
+
+### 1. Inventário Neon de papéis e privilégios efectivos (`little-band-06036174`)
+
+- **Plano de controlo e capacidade:** projecto `HAXR-Business-Suite` (`little-band-06036174`, plano `free_v3`), proprietário `org-snowy-mode-83676618`, utilizador autenticado `aludimande@gmail.com` (`ADMIN`), branch `production` (`br-wandering-bonus-ay2ex5lx`, base `neondb`).
+- **Quota de branches esgotada (`10/10`):** `1` branch `production`, `2` branches em estado pronto e `7` branches arquivados. A criação de um novo branch temporário para ensaio ou validação sem custo adicional (`$0`) encontra-se **bloqueada** até que pelo menos um branch arquivado seja podado mediante aprovação executiva.
+- **Consultas SQL sem `neondb_owner`:** `cloud_admin` devolveu `HTTP 404 role not found for branch` no endpoint `run_sql`; as leituras de metadados de papéis e concessões decorreram com os papéis de runtime `haxrweb_runtime` e `edition_runtime`.
+- **Estado de privilégios (`pg_roles` / `pg_auth_members`):** `haxrweb_runtime`, `edition_runtime`, `haxr_edition_runtime`, `haxr_aylla_gift_admin`, `haxr_aylla_gift_issuer` e `haxr_aylla_gift_runtime` apresentam `rolsuper = false` e `rolcreaterole = false`. O papel `neondb_owner` é membro de `neon_superuser` e proprietário da base `neondb`.
+- **Concessões observadas (`information_schema.role_table_grants`):**
+  - `edition_runtime`: `SELECT` em `edition_gift_reservations`, `guests`; `INSERT`, `SELECT`, `UPDATE` em `photo_upload_intents`, `wedding_photos`; sem concessões observadas em `edition_blessings`.
+  - `haxrweb_runtime`: CRUD completo nas tabelas em `public.*` (superfície crítica caso partilhe bindings com fluxos administrativos ou públicos).
+
+### 2. Metadados de variáveis Vercel e classificação de visibilidade (Produção)
+
+- **Edition (`prj_gR5eLFnRUjEm2IPPMqgOpR9PrqHw`, `production`):** `DATABASE_URL` e `DATABASE_URL_UNPOOLED` encontram-se tipificadas como **`sensitive`** (apenas escrita via API Vercel — não legíveis para desambiguação passiva).
+- **Core (`prj_0IDkBPavK5WZVQtbh3CKyAekQG8u`, `production`):** `DATABASE_URL` e `DATABASE_URL_UNPOOLED` encontram-se tipificadas como **`encrypted`**; `HAXR_AYLLA_GIFT_DATABASE_URL`, `HAXR_AYLLA_GIFT_ISSUER_DATABASE_URL` e `HAXR_AYLLA_GIFT_ADMIN_DATABASE_URL` encontram-se tipificadas como **`sensitive`**.
+- **Consequência operacional:** os bindings efectivos associados às chaves `sensitive` permanecem **`UNKNOWN`** no inventário estático e terão de ser substituídos explicitamente ou confirmados a partir de cofre seguro durante a janela aprovada.
+
+### 3. Inventário de scripts ocasionais e consumidores locais
+
+- **Edition (`scripts/`):** `private-access-lab.mjs` (`PRIVATE_ACCESS_LAB_URL`), `export-memories-local.ts` (`DATABASE_URL`, `CLOUDFLARE_R2_*`), além de `.env.example` (não há `.env*` com segredos persistidos nas worktrees de trabalho).
+- **Core (`scripts/`):** `neon-health-check.mjs`, `apply-sql-migration.mjs` (lê `.env.local` / `--env`), `dry-run-r2-migration.mjs`, `gate-2c-gifts-photos-migration.mjs`, `gate-3h-d-full-validation.ts`, `audit-preview-photos.mjs`, `reconcile-storage-preview.mjs`, `provision-r2-infrastructure.mjs`, `migrate-haxrweb-storage-to-r2.cjs`, `reinventory-and-migrate-to-r2.cjs`, `validate-production-read.cjs`, `validate-private-r2-credential.cjs`, `test-canonical-health.cjs`, `delete-users-cascade.mjs`, e os conjuntos históricos `scripts/pr0-preview`, `scripts/pr3`, `scripts/pr4`, `scripts/contract`.
+
+### 4. Janela candidata e canal de recuperação independente (aguarda aprovação)
+
+- **Janela proposta (NÃO confirmada):** **4 de Dezembro de 2026, 09h00–12h00 (`Africa/Maputo`)**, em substituição da janela expirada de 3 de Dezembro (21h00–23h30).
+- **Pré-requisitos antes de qualquer mutação:** (a) confirmação escrita da nova janela e dos responsáveis por serviço; (b) demonstração de recuperação administrativa independente pelo plano de controlo Neon (`aludimande@gmail.com` `ADMIN`) com papel administrativo dedicado ou rotação validada sem depender de `neondb_owner`; (c) autorização para podar pelo menos `1` branch arquivado para libertar slot de ensaio a `$0`; (d) confirmação das referências de cofre para variáveis `sensitive` da Edition e do Gift Registry antes da rotação sequencial.
+- **Estado do incidente:** `HAXR-SEC-2026-001` permanece **ABERTO**. Estado de publicação da experiência: **NO-GO**.

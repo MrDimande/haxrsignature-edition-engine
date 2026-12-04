@@ -85,3 +85,60 @@ TypeScript, lint dirigido, scanner de segredos e regressão local 451/451 passar
   3. Confirmar decisão executiva sobre o tecto operacional de vídeo curto (≤ 20 MiB vs modo só fotografia ≤ 15 MB para resiliência máxima no local do evento).
   4. Completar QA físico obrigatório antes de qualquer promoção: iPhone/Safari real, Android/Chrome real e leitura real de cartão QR impresso.
 - **Decisão actual:** **NO-GO para produção** (cápsula pós-casamento / laboratório contido mantidos).
+
+## Actualização — Consolidação Final e Aceitação em Hosted Preview (4 de Dezembro de 2026)
+
+### Consolidação Git, workflows e estado dos Draft PRs
+
+- **Edition Engine (`feat/plus-memories-core-neidy-jose`):** consolidação de código em `0b20841c8efbf71a7bf40b4563c6ae679610f7b5` (após `6c6580eb3856b1755a2c83f46533bd8402711944`), publicada no remoto sem alterações a `main` (`6d501c0883e0d3a4c4965a5389398b5290c51b54`). O único workflow GitHub presente (`.github/workflows/supabase-preview-migrations.yml`) usa exclusivamente `workflow_dispatch`, sem execuções automáticas em push/PR.
+- **Core (`codex/gate-5d-memories-studio`):** commit consolidado `cb381e5eea85987cba14250fea26096e3a9cdb3` em `34f33d3317edaae187140c00dc5c1cb79cf6f936`, publicado no remoto sem alterações a `main` (`3c16f189c38c2e5bf1e9fc931bc4444e2e7cd2cc`); não existe directório `.github/` no Core.
+- **Draft PRs bloqueados no CLI:** `gh pr create --draft` falhou em ambos os repositórios devido a falha de verificação TLS na sandbox (`x509: certificate signed by unknown authority` para `api.github.com`) e token inválido na keyring para `MrDimande`. Links directos para abertura manual:
+  - Edition: `https://github.com/MrDimande/haxrsignature-edition-engine/pull/new/feat/plus-memories-core-neidy-jose`
+  - Core: `https://github.com/MrDimande/haxrsignatureweb/pull/new/codex/gate-5d-memories-studio`
+
+### Aplicação executiva dos limites de media (15 MB / 20 MiB) e preservação histórica (60 MiB)
+
+- **Configuração por evento (`data/invitations.ts`, `lib/memories/config.ts`):** `neidyejosewedding` configurado com `maxImageFileSizeBytes: 15 * 1024 * 1024` (`15 MB`), `maxVideoFileSizeBytes: 20 * 1024 * 1024` (`20 MiB`, `20.971.520` bytes) e `exportMaxVideoFileSizeBytes: 60 * 1024 * 1024`. Os restantes casamentos mantêm os seus limites originais (`25 MiB` / `100 MiB`).
+- **Imposição em todas as camadas:**
+  - Interface (`engines/plus-memories/PrivateGuestExperience.tsx`, `lib/memories/client-upload.ts`, `app/[slug]/memorias/page.tsx`): validação prévia por `validateClientMediaLimits` em selecção (`onChange`) e envio, impedindo chamadas a `/api/memories/upload-intent` acima dos limites.
+  - Servidor (`createMemoryUploadIntent` em `/api/memories/upload-intent` e `completeMemoryUpload` em `/api/memories/complete`): validação rigorosa por evento antes da assinatura R2 e confirmação pelo tamanho efectivo do objecto verificado.
+  - Exportação (`lib/memories/local-export.ts`, `lib/memories/local-export.test.ts`, `lib/memories/neidy-jose-edition.test.ts`): usa `exportMaxVideoFileSizeBytes ?? maxVideoFileSizeBytes`, garantindo continuidade de leitura e exportação do vídeo histórico de `60 MiB`.
+
+### Isolamento dos Hosted Previews, build na nuvem do Core e correcção CORS/CSRF
+
+- **Core Cloud Build:** compilado na nuvem Vercel com sucesso (`READY`, `dpl_72nNpBymHoK6TSDq8ED8vpXX5xXv`), alias de branch `https://haxrsignatureweb-git-codex-gat-31d839-alberto-dimandes-projects.vercel.app`, desbloqueando o falhanço local de memória no Windows.
+- **Edition Hosted Preview:** `READY` (`dpl_4C6gHqyjGTYWCRwJ3vX2JqrR4DtA`), alias de branch `https://projecto-haxrsignature-edi-git-3a9fc9-alberto-dimandes-projects.vercel.app`.
+- **Contenção estrita:**
+  - `privateLabAccess` (`lib/memories/private-lab.ts`) devolve sempre `false` em `VERCEL_ENV=production` (confirmado em leitura GET a `https://edition.haxrsignature.com/neidyejosewedding/memorias` com HTTP `404`), e em Preview só activa mediante flags explícitas, host `.vercel.app` autorizado e destino Neon/R2 estritamente fixado a `plus_memories_lab` (`ep-cool-butterfly-bel7hcb8`, roles `haxr_memories_lab_runtime` / `haxr_memories_lab_core`) e R2 `haxr-plus-memories-lab` (CORS restrito a loopback e origem Edition Preview).
+  - Proxy Core (`src/lib/admin/memories-studio-proxy.ts`) anexa `x-vercel-protection-bypass` via `HAXR_EDITION_VERCEL_BYPASS_SECRET` exclusivamente em `VERCEL_ENV=preview` para destinos `*.vercel.app`, mantendo a SSO Deployment Protection da Vercel activa em ambos os Previews.
+  - **Correcção detectada na E2E em navegador:** alterado `"Referrer-Policy"` de `"no-referrer"` para `"same-origin"` em `lib/memories/studio-view.ts` (com teste em `lib/memories/moderation-studio.test.ts`) para que submissões HTML `<form method="post">` enviem o cabeçalho `Origin` esperado pelo guardião CSRF do Core em vez de `Origin: null` (HTTP `403`).
+
+### Evidências de verificação local e E2E hospedado pós-consolidação
+
+- **Verificações locais de código:**
+  - Edition (`0b20841c`): `npm test` `456/456` aprovados (`0` falhas, `0` ignorados), `npx tsc --noEmit` aprovado, ESLint dirigido aprovado, `npm run secret-scan` aprovado.
+  - Core (`cb381e5`): suíte `1161` testes (`1157` aprovados, `0` falhas, `4` ignorados por ausência de BD Preview local), `npx tsc --noEmit` aprovado, ESLint dirigido aprovado.
+- **E2E real em Chromium contra Hosted Previews (`HOSTED_E2E_EXIT=0`):**
+  - Deployment Protection bloqueia acesso anónimo em ambos os Previews (`302 -> vercel.com/sso-api`).
+  - Operador não autorizado (`gate6-b@example.invalid`) autentica no Core e recebe HTTP `403` em `/admin/memories`; operador autorizado (`gate6-a@example.invalid`) recebe cookie `v2` (`HttpOnly`, `Secure`) e acede ao Studio Core; destinatário desconhecido devolve `403`.
+  - Emissão, reemissão e revogação via `#credentials-form`; corrida concorrente de consumo único devolve `[200, 403]` com `CREDENTIAL_CONSUMED`; cookie de sessão Edition validado com `HttpOnly; SameSite=Strict; Secure; Path=/api/memories`.
+  - Bloqueio de upload por anfitrião (`403 ACCESS_DENIED`); bloqueio de álbum por convidado (`403`); rotas legadas contidas em Preview (`/api/memories/session` `403`, `/api/memories` `403`, `/api/memories/admin/studio-demo` `404`).
+  - Rejeição UI acima de `15 MB` (foto) e `20 MiB` (vídeo) com zero chamadas a `/api/memories/upload-intent`; rejeição API `400` acima dos exactos limites.
+  - Fluxo offline com erro explícito e retentativa segura em fotografia (`360` bytes, SHA-256 `d3040cca47b3121ca9743aee8aee87a67acde47c6c4ff3f2037a243ee8ebec2b`) e envio completo em navegador do **vídeo exacto de `20 MiB` (`20.971.520` bytes)** via R2 CORS em `34.269 ms` (SHA-256 `f62ce075ed2dfb20b5ee607536a80570a9e8d1d0a7eaeb26db755e00db266067`).
+  - Pré-visualização autenticada (`200`/`206`) e aprovação real por `<form method="post">` de ambos os itens no Studio Core (`approvedCount: 2`); revogação de sessão reflectida na UI do convidado (`Sessão privada revogada`); leitura e verificação SHA-256 de ambos no álbum privado do anfitrião (`9` itens aprovados no total).
+  - Bênçãos (`GET 200`), RSVP (`400` inválido, `200` com `persisted=true`) e páginas `/neidyejosewedding`, `/jessicasamuelwedding/memorias` e `/jessicaesamueltraditionalwedding/memorias` (`200`) preservadas.
+- **Exportação integral pós-E2E hospedado:** executada para directório temporário privado em `D:\` (removido após validação), com **`Exportação complete. Ficheiros verificados 9/9`** (`EXPORT_EXIT=0`), validando integridade SHA-256 de todos os itens aprovados, incluindo o vídeo histórico de `60 MiB` (`1f009091-23de-4d2a-9933-903e35b56ede`), o vídeo de `20 MiB` e a nova fotografia do E2E hospedado.
+
+### Auditoria não destrutiva ao disco `C:` (nenhum ficheiro apagado sem autorização)
+
+- Espaço livre observado em `C:`: `3.392,43 MB` (`288,92 GB` usados) na medição inicial do handover e `4.062,3 MB` após libertação transitória durante os trabalhos (`D:` com `21.700,76 MB` livres). `C:\pagefile.sys` com `9.955 MB` alocados (`4.563 MB` em uso / pico `4.629 MB`).
+- Candidatos seguros regeneráveis/temporários identificados para limpeza autorizada pelo utilizador: caches `.next` em ~55 worktrees sob `C:\project-x` (~20 GB recuperáveis), `%LocalAppData%\npm-cache` (`4.210,42 MB`), `%LocalAppData%\ms-playwright` (`841,66 MB`), `%TEMP%\haxr-sprint-export-ba256d22-0dd6-4a42-8d0d-0d6be319573f` (`91 MB`) e `%TEMP%\tsx-Aldim` (`15,03 MB`). **Preservar obrigatoriamente** `tmp/*.dpapi` na worktree Edition.
+
+### Roteiro de Aceitação Humana em Previews Protegidos
+
+1. Autenticar na Vercel SSO com a conta autorizada da equipa HAXR.
+2. No Core Preview (`https://haxrsignatureweb-git-codex-gat-31d839-alberto-dimandes-projects.vercel.app/admin?from=%2Fadmin%2Fmemories%3Fslug%3Dneidyejosewedding`), iniciar sessão como operador listado e emitir credencial individual de convidado ou anfitrião via `#credentials-form` (ou usar apenas em dados sintéticos de laboratório).
+3. Abrir a experiência privada em `https://projecto-haxrsignature-edi-git-3a9fc9-alberto-dimandes-projects.vercel.app/neidyejosewedding/memorias`, validar entrada por credencial, desafios `1–12 + Momento Livre`, bloqueio de ficheiro `> 15 MB` (foto) / `> 20 MiB` (vídeo), envio, revisão e aprovação no Studio Core, álbum privado do anfitrião e revogação imediata.
+4. Executar QA obrigatório em hardware físico real antes de qualquer mudança de estado: **iPhone/Safari real**, **Android/Chrome real** e **leitura real de cartão QR impresso**.
+
+- **Decisão actual:** **NO-GO para produção** e incidente **`HAXR-SEC-2026-001` ABERTO** (promoção para `main`/produção bloqueada até aceitação humana completa, QA físico, abertura/aprovação formal dos PRs e fecho completo do incidente de segurança).
