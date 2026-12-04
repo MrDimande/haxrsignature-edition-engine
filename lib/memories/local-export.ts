@@ -142,7 +142,9 @@ function prepareRow(row: LocalExportRow, config: MemoriesEventConfig, allowLegac
   if (!contentType || (row.content_type && row.content_type.trim().toLowerCase() !== contentType)) {
     throw new LocalExportObjectError("invalid-metadata");
   }
-  const maxBytes = contentType.startsWith("video/") ? config.maxVideoFileSizeBytes : config.maxImageFileSizeBytes;
+  const maxBytes = contentType.startsWith("video/")
+    ? (config.exportMaxVideoFileSizeBytes ?? config.maxVideoFileSizeBytes)
+    : config.maxImageFileSizeBytes;
   const challenge = row.challenge_id && Object.hasOwn(config.challengeLabels, row.challenge_id)
     ? config.challengeLabels[row.challenge_id]
     : null;
@@ -205,6 +207,21 @@ async function downloadFile(
     await unlink(temp).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
     });
+  }
+}
+
+async function downloadWithTransientRetry(
+  source: LocalExportSource,
+  row: LocalExportRow,
+  planned: ReturnType<typeof prepareRow>,
+  destination: string,
+) {
+  try {
+    return await downloadFile(source, row, planned, destination);
+  } catch (error) {
+    // Only retry transient stream/transport interruptions; surface corruption or missing rows immediately.
+    if (error instanceof LocalExportObjectError) throw error;
+    return downloadFile(source, row, planned, destination);
   }
 }
 
@@ -286,7 +303,7 @@ export async function exportApprovedMemories(
         && (await digestFile(destination)) === planned.sha256;
       const received = matches && planned.sha256 && existing
         ? { sizeBytes: existing.size, sha256: planned.sha256 }
-        : await downloadFile(source, row, planned, destination);
+        : await downloadWithTransientRetry(source, row, planned, destination);
 
       manifest.entries.push({
         ...metadata,

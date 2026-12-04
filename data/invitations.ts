@@ -66,6 +66,7 @@ export interface InvitationFeatures {
     /** Limites opcionais específicos por evento */
     maxImageFileSizeBytes?: number;
     maxVideoFileSizeBytes?: number;
+    exportMaxVideoFileSizeBytes?: number;
     /** Política de mesas e desafios permitidos */
     tablePolicy?: MemoriesTablePolicy;
     challengeWhitelist?: readonly string[];
@@ -450,7 +451,8 @@ export const INVITATIONS: Record<string, InvitationConfig> = {
         opensAt: "2026-12-05T10:00:00+02:00",
         closesAt: "2026-12-12T23:59:59+02:00",
         maxImageFileSizeBytes: 15 * 1024 * 1024,
-        maxVideoFileSizeBytes: 60 * 1024 * 1024,
+        maxVideoFileSizeBytes: 20 * 1024 * 1024,
+        exportMaxVideoFileSizeBytes: 60 * 1024 * 1024,
         competition: {
           enabled: false,
           mode: "unique-challenges",

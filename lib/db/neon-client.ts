@@ -39,7 +39,12 @@ export function getNeonPool(): Pool {
     },
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    // Accommodates Neon compute wake-up handshakes without false first-request 500s.
+    connectionTimeoutMillis: 12000,
+  });
+
+  poolInstance.on('error', (err) => {
+    console.warn('[NeonClient] Pool idle client error:', err.message);
   });
 
   return poolInstance;

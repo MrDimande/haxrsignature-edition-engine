@@ -50,7 +50,7 @@ test("streams a photo over 4 MB and a video at the configured 60 MiB bound", asy
   const chunk = Buffer.alloc(256 * 1024, 0x72);
   const samples = [
     { id: PHOTO, bytes: 5 * 1024 * 1024, ext: "heic", type: "image/heic", challengeId: "02", tableId: "B4" },
-    { id: VIDEO, bytes: config.maxVideoFileSizeBytes, ext: "mov", type: "video/quicktime", challengeId: null, tableId: null },
+    { id: VIDEO, bytes: config.exportMaxVideoFileSizeBytes, ext: "mov", type: "video/quicktime", challengeId: null, tableId: null },
   ].map((sample) => {
     const hash = createHash("sha256");
     for (let remaining = sample.bytes; remaining > 0; remaining -= chunk.length) {
@@ -226,4 +226,33 @@ test("rejects a redirected destination before consulting the source", async (t) 
     listApproved: async () => assert.fail("unsafe destination queried the source"),
     open: async () => assert.fail("unsafe destination requested a file"),
   }), /unsafe-directory/);
+});
+
+test("retries a single transient transport error without hiding persistent unavailability", async (t) => {
+  const row = meta();
+  let calls = 0;
+  const recovering = await exportApprovedMemories(resolveMemoriesConfig(NEIDY)!, await privateRoot(t), {
+    listApproved: async () => [row],
+    open: async () => {
+      calls++;
+      if (calls === 1) throw new Error("Transient R2 reset");
+      return { body: Readable.from([PAYLOAD]), sizeBytes: PAYLOAD.length, contentType: "image/jpeg" };
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(recovering.manifest.status, "complete");
+  assert.equal(recovering.manifest.verified, 1);
+
+  let persistentCalls = 0;
+  const unavailable = await exportApprovedMemories(resolveMemoriesConfig(NEIDY)!, await privateRoot(t), {
+    listApproved: async () => [row],
+    open: async () => {
+      persistentCalls++;
+      throw new Error("Persistent transport outage");
+    },
+  });
+  assert.equal(persistentCalls, 2);
+  assert.equal(unavailable.manifest.status, "incomplete");
+  assert.equal(unavailable.manifest.verified, 0);
+  assert.equal(unavailable.manifest.entries[0]?.outcome, "unavailable");
 });

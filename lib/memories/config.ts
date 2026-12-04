@@ -51,6 +51,7 @@ export interface MemoriesEventConfig {
   challengeLabels: Readonly<Record<string, MemoriesChallengeMeta>>;
   maxImageFileSizeBytes: number;
   maxVideoFileSizeBytes: number;
+  exportMaxVideoFileSizeBytes: number;
   acceptedImageMimeTypes: readonly string[];
   acceptedVideoMimeTypes: readonly string[];
   maxCaptionLength: number;
@@ -205,6 +206,12 @@ export function resolveMemoriesConfig(slug: string): MemoriesEventConfig | null 
       memoriesFeature.maxImageFileSizeBytes ?? MEMORIES_DEFAULTS.maxImageFileSizeBytes,
     maxVideoFileSizeBytes:
       memoriesFeature.maxVideoFileSizeBytes ?? MEMORIES_DEFAULTS.maxVideoFileSizeBytes,
+    exportMaxVideoFileSizeBytes: Math.max(
+      memoriesFeature.maxVideoFileSizeBytes ?? MEMORIES_DEFAULTS.maxVideoFileSizeBytes,
+      memoriesFeature.exportMaxVideoFileSizeBytes ??
+        memoriesFeature.maxVideoFileSizeBytes ??
+        MEMORIES_DEFAULTS.maxVideoFileSizeBytes,
+    ),
     competition,
     challengeWhitelist:
       memoriesFeature.challengeWhitelist ??

@@ -56,7 +56,7 @@ function startSource(slug: string) {
     endpoint: r2.endpoint,
     credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
     forcePathStyle: true,
-    maxAttempts: 1,
+    maxAttempts: 3,
   });
 
   const source: LocalExportSource = {

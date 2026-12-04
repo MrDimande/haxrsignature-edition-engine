@@ -595,6 +595,10 @@ export async function completeMemoryUpload(
         code: "INVALID_SIGNATURE",
       };
     }
+    const actualSizeError = validateEventFileSize(verification.byteLength, intent.contentType, config);
+    if (actualSizeError) {
+      return { success: false, error: actualSizeError, code: "INVALID_INTENT" };
+    }
     actualSizeBytes = verification.byteLength;
   } else {
     const legacyVerification = await validateLegacyMemoryObject(
